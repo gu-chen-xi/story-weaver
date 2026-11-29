@@ -242,6 +242,33 @@ fn absorb_usage(v: &serde_json::Value, prompt_tokens: &mut i64, completion_token
     }
 }
 
+/// 抓 DeepSeek 的**前缀缓存命中**字段（2026-11-29，测速用）。
+///
+/// 为什么单独一个函数而不并在 `absorb_usage` 里：后者被两套协议解析共用，
+/// 改签名要连带改 15+ 处测试调用；这里只读 usage 里两个可选的数值字段，
+/// 对不支持的通道恒为 0，**不参与任何生成逻辑**。
+///
+/// 为什么要看它：前缀缓存的命中前提是"开头字节完全相同"。我们刻意把静态规则放
+/// system、每轮会变的数值放尾部（见 prompt.rs 的说明），所以 system 段**应该**能命中。
+/// 命中时 TTFT 和输入计费都会显著下降 —— 这条数据用来验证那个设计到底有没有生效。
+fn absorb_cache_usage(line: &str, hit: &mut i64, miss: &mut i64) {
+    let Some(pos) = line.find('{') else {
+        return;
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&line[pos..]) else {
+        return;
+    };
+    let Some(u) = v.get("usage").filter(|u| !u.is_null()) else {
+        return;
+    };
+    if let Some(n) = u.get("prompt_cache_hit_tokens").and_then(|x| x.as_i64()) {
+        *hit = n;
+    }
+    if let Some(n) = u.get("prompt_cache_miss_tokens").and_then(|x| x.as_i64()) {
+        *miss = n;
+    }
+}
+
 /// 流式协议的两种形态。**请求格式和行格式是同一个选择的两半**，
 /// 所以用一个枚举带着走，避免"URL 换成本地了、行还按 SSE 读"这种半改。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1284,6 +1311,26 @@ pub async fn generate_reply_streaming(
     )
     .execute(&pool)
     .await;
+    // 2026-11-29：**延迟打点**（测速用，不影响任何生成逻辑）。
+    // ttft = 从"发请求前"到"第一个正文 token 到达"；total = 到流结束（含重试等待）。
+    // cache_* 只有 DeepSeek 这类支持前缀缓存的通道会返回，其余恒为 0。
+    let _ = sqlx::query("ALTER TABLE debug_requests ADD COLUMN ttft_ms INTEGER NOT NULL DEFAULT 0")
+        .execute(&pool)
+        .await;
+    let _ =
+        sqlx::query("ALTER TABLE debug_requests ADD COLUMN total_ms INTEGER NOT NULL DEFAULT 0")
+            .execute(&pool)
+            .await;
+    let _ = sqlx::query(
+        "ALTER TABLE debug_requests ADD COLUMN cache_hit_tokens INTEGER NOT NULL DEFAULT 0",
+    )
+    .execute(&pool)
+    .await;
+    let _ = sqlx::query(
+        "ALTER TABLE debug_requests ADD COLUMN cache_miss_tokens INTEGER NOT NULL DEFAULT 0",
+    )
+    .execute(&pool)
+    .await;
 
     let history_json = serde_json::to_string(&chosen_history).unwrap_or_default();
     // 估算 token：system_tokens 已含 system + 尾部块，这里再加历史（块与输入并入同一条 user，块只算一次）
@@ -1355,6 +1402,8 @@ pub async fn generate_reply_streaming(
     // 一旦开始流式，重试会把同一段正文放两遍，所以那之后只保留已收到的部分（见下面的中止分支）。
     const RETRY_DELAYS_SECS: [u64; 3] = [1, 3, 9];
     let mut attempt = 0usize;
+    // 2026-11-29：延迟打点起点。从"发请求前"开始算，**含重试等待** —— 用户感知就是这样。
+    let t_begin = std::time::Instant::now();
     let sent: Result<reqwest::Response, String> = loop {
         let mut r = client.post(&url).json(&body);
         if ollama_on.is_none() {
@@ -1431,6 +1480,10 @@ pub async fn generate_reply_streaming(
     // 上游返回的实际用量（最后一块 SSE；没开 include_usage 或老通道就一直是 0）
     let mut prompt_tokens: i64 = 0;
     let mut completion_tokens: i64 = 0;
+    // 2026-11-29：延迟 / 缓存打点（只记录，不参与逻辑）
+    let mut first_token_ms: i64 = 0;
+    let mut cache_hit: i64 = 0;
+    let mut cache_miss: i64 = 0;
 
     loop {
         // ① **取消检查**（每收到一个 chunk 检查一次；最坏延迟 = 空闲超时时间）
@@ -1465,10 +1518,17 @@ pub async fn generate_reply_streaming(
         // 只有"这一行怎么读"分叉（见 absorb_stream_line）。
         // 2026-11-23：字节→行的缓冲抽成 LineBuffer，回放测试与主链路共用同一份。
         for line in lines.push(&chunk) {
+            // 2026-11-29：usage 只在最后一块出现，顺手抓一次缓存命中（不碰 delta 解析）
+            if line.contains("usage") {
+                absorb_cache_usage(&line, &mut cache_hit, &mut cache_miss);
+            }
             if let Some(delta) =
                 absorb_stream_line(&line, proto, &mut prompt_tokens, &mut completion_tokens)
             {
                 full.push_str(&delta);
+                if first_token_ms == 0 {
+                    first_token_ms = t_begin.elapsed().as_millis() as i64;
+                }
                 let _ = app.emit(
                     "chat-token",
                     serde_json::json!({"requestId": request_id, "delta": delta}),
@@ -1479,10 +1539,16 @@ pub async fn generate_reply_streaming(
 
     // 流结束：flush 残留的未换行尾块（SSE 最后一行常无 \n，否则会丢尾）
     if let Some(line) = lines.flush() {
+        if line.contains("usage") {
+            absorb_cache_usage(&line, &mut cache_hit, &mut cache_miss);
+        }
         if let Some(delta) =
             absorb_stream_line(&line, proto, &mut prompt_tokens, &mut completion_tokens)
         {
             full.push_str(&delta);
+            if first_token_ms == 0 {
+                first_token_ms = t_begin.elapsed().as_millis() as i64;
+            }
             let _ = app.emit(
                 "chat-token",
                 serde_json::json!({"requestId": request_id, "delta": delta}),
@@ -1698,19 +1764,27 @@ pub async fn generate_reply_streaming(
     if let Err(e) = &dbg_res {
         eprintln!("[debug] 保存成功快照失败：{e}");
     }
-    // 回填真实 usage（老通道 / 不支持 include_usage 时保持 0）。
+    // 回填真实 usage + 延迟打点（老通道 / 不支持 include_usage 时保持 0）。
     // 用 last_insert_rowid 而不是 MAX(id)：并发两次生成时不会写错行。
-    if prompt_tokens > 0 || completion_tokens > 0 {
-        if let Ok(res) = dbg_res {
-            if let Err(e) = sqlx::query("UPDATE debug_requests SET prompt_tokens = ?1, completion_tokens = ?2 WHERE id = ?3")
-                .bind(prompt_tokens)
-                .bind(completion_tokens)
-                .bind(res.last_insert_rowid())
-                .execute(&pool)
-                .await
-            {
-                eprintln!("[debug] 回填真实 usage 失败：{e}");
-            }
+    // 2026-11-29：原来只在 usage 有值时才 UPDATE；现在 ttft/total 总有值，改成无条件回填。
+    if let Ok(res) = &dbg_res {
+        let total_ms = t_begin.elapsed().as_millis() as i64;
+        if let Err(e) = sqlx::query(
+            "UPDATE debug_requests SET prompt_tokens = ?1, completion_tokens = ?2, \
+             ttft_ms = ?3, total_ms = ?4, cache_hit_tokens = ?5, cache_miss_tokens = ?6 \
+             WHERE id = ?7",
+        )
+        .bind(prompt_tokens)
+        .bind(completion_tokens)
+        .bind(first_token_ms)
+        .bind(total_ms)
+        .bind(cache_hit)
+        .bind(cache_miss)
+        .bind(res.last_insert_rowid())
+        .execute(&pool)
+        .await
+        {
+            eprintln!("[debug] 回填 usage / 延迟失败：{e}");
         }
     }
 
