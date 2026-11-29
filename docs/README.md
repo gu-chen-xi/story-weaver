@@ -71,8 +71,8 @@
 
 | 手段 | 规模 | 命令 |
 |---|---|---|
-| Rust 单元测试 | 跑得通（**项数以 [dev/测试用例.md](dev/测试用例.md) §一 为准**） | `cd src-tauri && cargo test --lib` |
-| 前端纯逻辑测试 | 跑得通（**项数以 [dev/测试用例.md](dev/测试用例.md) §一 为准**） | `npm test` |
+| Rust 单元测试 | 跑得通（**项数以命令输出为准**） | `cd src-tauri && cargo test --lib` |
+| 前端纯逻辑测试 | 跑得通（**项数以命令输出为准**） | `npm test` |
 | 启动自检 | 16 个逻辑项（看输出「结论」行） | `scripts\selfcheck\selfcheck.cmd` |
 | 类型 / 构建 | — | `npx tsc --noEmit`、`npm run build` |
 
