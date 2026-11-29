@@ -12,7 +12,6 @@ const assert = require("node:assert/strict");
 
 const {
   SENSITIVE_RULES,
-  STREAM_HOLDBACK,
   findSensitive,
   hasSensitive,
   normalizeForMatch,
@@ -108,9 +107,47 @@ test("流式：正常文本一个字都不能丢", () => {
   assert.equal(out, src);
 });
 
-test("流式：留字长度要够覆盖最长的词", () => {
-  const longest = Math.max(...SENSITIVE_RULES.map((r) => r.w.length));
-  assert.ok(STREAM_HOLDBACK >= longest, `留字 ${STREAM_HOLDBACK} 小于最长词 ${longest}`);
+test("流式：**正常文字第一个字就下发**（不再固定扣 8 个字）", () => {
+  // 2026-11-29 改动：流式过滤从「固定扣最后 8 个字」改成「按需扣留」——
+  // 末尾不是任何敏感词的真前缀时，一个字都不该压。这条守着那个行为别退回去。
+  const firsts = new Set(SENSITIVE_RULES.map((r) => r.w[0]));
+  const src = "今天风很大";
+  const bad = [...src].filter((c) => firsts.has(c));
+  assert.deepEqual(bad, [], `测试文本「${src}」含敏感词首字 ${bad.join("")}，换一段`);
+
+  let carry = "";
+  let out = "";
+  let firstOut = "";
+  for (const ch of src) {
+    const r = sanitizeStream(carry, ch);
+    carry = r.carry;
+    out += r.out;
+    if (!firstOut && r.out) firstOut = r.out;
+  }
+  out += sanitizeStream(carry, "", true).out;
+  assert.equal(out, src, "正常文本一个字都不能丢");
+  assert.equal(firstOut, src[0], `第一个字应立刻出来，实际首字是「${firstOut}」`);
+});
+
+test("流式：末尾是词首时**扣住**（等后续字符再判）", () => {
+  const w = SENSITIVE_RULES.find((r) => r.w.length >= 2).w;
+  const r = sanitizeStream("", w[0]); // 只喂第一个字
+  assert.equal(r.out, "", `「${w[0]}」是词首，不该立刻下发`);
+  assert.equal(r.carry, w[0], "应当扣在 carry 里");
+});
+
+test("流式：最长词逐字拆开也不漏", () => {
+  const longest = SENSITIVE_RULES.reduce((a, b) => (a.w.length >= b.w.length ? a : b));
+  let carry = "";
+  let out = "";
+  for (const ch of `前缀${longest.w}后缀`) {
+    const r = sanitizeStream(carry, ch);
+    carry = r.carry;
+    out += r.out;
+  }
+  out += sanitizeStream(carry, "", true).out;
+  assert.ok(out.includes("***"), `最长词「${longest.w}」应被替换，实际：${out}`);
+  assert.ok(!out.includes(longest.w), `原文不该漏出去，实际：${out}`);
 });
 
 test("归一化会剥掉分隔符但保留下标映射", () => {

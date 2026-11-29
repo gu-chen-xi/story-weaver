@@ -195,16 +195,56 @@ function sanitizeUncached(src: string): string {
   return out + src.slice(pos);
 }
 
-/** 流式过滤的留字长度：至少要比最长的词多，才能在跨 chunk 时不断词 */
-export const STREAM_HOLDBACK = 8;
+/**
+ * 所有敏感词的**真前缀**（不含词本身）。
+ *
+ * 2026-11-29（用户定）：流式过滤从「固定扣住最后 8 个字」改成「**按需扣留**」。
+ * 老写法每轮都扣 8 个字 —— 中文流式按字切，等于**半句话**的时间被压着不发，
+ * 用户看到的首字延迟里有一大块是它造成的（实测 TTFT ~1s，前 8 字又额外押后）。
+ * 新写法只在「缓冲区末尾正好是某个词的开头」时才扣那几个字：
+ * 正常文字第一个字立刻下发，检测强度**不降反升**（精确到前缀，不是拍脑袋留 8 个）。
+ *
+ * 完整词不放进集合 —— 那种情况交给 `findAll` 直接替换。
+ */
+const TRUE_PREFIX = new Set<string>();
+for (const w of SENSITIVE_WORDS) {
+  for (let k = 1; k < w.length; k++) TRUE_PREFIX.add(w.slice(0, k));
+}
+
+/** 最长真前缀长度；扣留上限，防止将来加超长词时逐字回扫变慢 */
+const PREFIX_MAX = Math.max(1, ...SENSITIVE_WORDS.map((w) => w.length - 1));
 
 /**
- * 流式增量过滤：**先扣住尾巴再下发**。
+ * 缓冲区末尾要扣住几个**原文字符**（0 = 可以全部下发）。
  *
- * 原来的写法是对每个 delta 单独 `split/join`，于是"傻"在前一个 chunk、"逼"在后一个
- * chunk 时谁都匹配不上 —— 中文流式按字切分，这种漏是必现的。
- * 这里保留最后 STREAM_HOLDBACK 个字符不下发；如果某个命中恰好跨过切点，
- * 就把切点退回到该词的起点，整词留到下一轮（那次它一定完整）。
+ * 判断在**归一化空间**做（"傻 逼" 中间有空格也算"傻"是词首），
+ * 但返回的是原文里的字符数 —— 因为要拿来切原串。归一化会丢掉空格/标点，
+ * 所以换算时从尾部往回数够 k 个"非跳过字符"，把夹在中间的分隔符一起扣住。
+ *
+ * @param text 已归一化的缓冲区内容
+ * @param buf  原文缓冲区
+ */
+function holdLenOf(text: string, buf: string): number {
+  const max = Math.min(PREFIX_MAX, text.length);
+  for (let k = max; k >= 1; k--) {
+    if (!TRUE_PREFIX.has(text.slice(-k))) continue;
+    let need = k;
+    let i = buf.length - 1;
+    while (i >= 0 && need > 0) {
+      if (!SKIP_CHAR.test(buf[i])) need--;
+      i--;
+    }
+    return buf.length - i - 1;
+  }
+  return 0;
+}
+
+/**
+ * 流式增量过滤：**只在末尾可能是敏感词开头时才扣字**。
+ *
+ * 原来的写法是固定扣住最后 `STREAM_HOLDBACK`（8）个字符 —— 对正常正文纯属白等。
+ * 现在：末尾不是任何词的真前缀 → 全部下发；是 → 扣住那 1~4 个字，等后续字符到达再判。
+ * 如果某个命中恰好跨过切点，把切点退回到该词起点，整词留到下一轮（那次一定完整）。
  *
  * @param flush 生成结束时传 true，把剩下的尾巴一次性吐出（含掩码）
  */
@@ -215,10 +255,12 @@ export function sanitizeStream(
 ): { out: string; carry: string } {
   const buf = carry + delta;
   if (flush) return { out: sanitizeText(buf), carry: "" };
-  if (buf.length <= STREAM_HOLDBACK) return { out: "", carry: buf };
+  if (!buf) return { out: "", carry: "" };
 
-  let cut = buf.length - STREAM_HOLDBACK;
   const { text, map } = normalizeForMatch(buf);
+  let cut = buf.length - holdLenOf(text, buf);
+  if (cut <= 0) return { out: "", carry: buf };
+
   for (const h of findAll(text)) {
     const s = map[h.start];
     const e = map[h.end - 1] + 1;

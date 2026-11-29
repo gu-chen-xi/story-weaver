@@ -173,8 +173,9 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       // 原来的事件是全局广播、不带请求编号 —— 多窗口 / 旧监听器残留 / 连发两次时，
       // 同一批增量会被多个气泡同时追加，表现为"正文重复 / 串行"。
       const isMine = (p: { requestId?: string }) => !p.requestId || p.requestId === requestId;
-      // 输出侧过滤的**留字缓冲**：中文流式常按字切，'傻' 和 '逼' 落在两个 delta 里时
-      // 单独替换谁都匹配不上 —— 所以最后 STREAM_HOLDBACK 个字符先扣住不下发。
+      // 输出侧过滤的**按需扣留**：中文流式常按字切，'傻' 和 '逼' 落在两个 delta 里时
+      // 单独替换谁都匹配不上 —— 所以**末尾正好是某个敏感词的开头**时，先把那几个字扣住。
+      // 2026-11-29：从"固定扣最后 8 个字"改成这样，正常文字第一个字立刻下发（首字延迟显著下降）。
       let streamCarry = "";
       const unlistenToken = await listen<{ requestId?: string; delta: string }>("chat-token", (e) => {
         if (!isMine(e.payload)) return;   // 不是本次请求的增量 → 忽略
@@ -240,7 +241,7 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       });
       // 收尾共用：注销四个监听器 + 从库里重新读（这样"部分生成"的标记也能显示出来）
       const finishListeners = () => {
-        // 收尾：把留字缓冲里剩下的尾巴吐出来（否则回复最后 ≤8 个字会一直"没写完"）
+        // 收尾：把扣住的尾巴吐出来（否则回复最后那几个"疑似词首"的字会一直"没写完"）
         if (sensitiveFilter && streamCarry) {
           const tail = sanitizeStream(streamCarry, "", true);
           streamCarry = "";
