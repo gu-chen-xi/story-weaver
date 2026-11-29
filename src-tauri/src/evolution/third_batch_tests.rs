@@ -47,6 +47,23 @@ fn bare_woye_is_not_acceptance() {
         "「我也喜欢你」必须算接受：{ok:?}"
     );
 }
+
+/// **「推开」不算冲突**（2026-11-29 用户实测）：节点 21 里「怕传染所以推开他」被判成
+/// 「剧情出现冲突，强度下降」。它跟上面的「我也」是同一类坑 —— 泛词命中、语境相反。
+#[test]
+fn push_away_is_not_conflict() {
+    let ev = extract_events("（她被蹭得偏了偏头，抬手抵住他的额头推开一点）");
+    assert!(
+        !ev.iter().any(|e| e.event_type == "conflict"),
+        "「推开」不该判成冲突：{ev:?}"
+    );
+    // 真冲突仍然要认（词表里剩下的强信号）
+    let ok = extract_events("（两人吵了起来，他摔门出去）");
+    assert!(
+        ok.iter().any(|e| e.event_type == "conflict"),
+        "真冲突必须认：{ok:?}"
+    );
+}
 #[test]
 fn event_labels_are_chinese() {
     for k in [

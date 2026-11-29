@@ -1653,6 +1653,17 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - **贡献政策（2026-11-28）**：确定「**不接受代码 PR、只收 issue 文字建议**」；新增 `CONTRIBUTING.md`（含 BDFL 治理与"想法可自由采用"）、`TRADEMARK.md`（名称/Logo 保留，fork 改名换图标）、`docs/legal/CLA-TEMPLATE.md`（**备用，未启用**）、`.github/pull_request_template.md`（先说清不合并）；`LICENSE` / `LICENSE-CONTENT` 未改。
 
 
+### 2026-11-29 演进误判与日摘要阈值（**未发版**）
+
+- **冲突词表删「推开」**：节点 21 里「怕传染所以推开他」被判成「剧情出现冲突 → 强度下降」，
+  冒出两条 66→56 / 51→41 的提案（用户实测）。词表因此 8 → 7 个强信号，补回归测试
+  `push_away_is_not_conflict`。详见错误合集 **E-AI-40**（连带解释"拒过的提案又提"不是去重失效，是 rejected 不冷却 + 误判）。
+- **日摘要自动阈值 10 → 20**（用户定）：触发方式是 `maybe_auto_day_summary`（每轮回复后，当天够量才生成）。
+  日摘要是"最近 3 天之后"唯一的记忆来源，**不能关**；但一天十几句就发一次请求没必要。前后端两处默认值同步。
+  （顺带确认：最近 3 天走**原文区**，日摘要本来就不进【前情提要】，不存在重复注入。）
+- **清掉一处过时注释**：`generate_stream.rs` 引用了已不存在的 `timeline::PHASE_KEEP_RECENT_DAYS`；
+  「最近几天不进前情提要」的正确理由在 `timeline.rs`（原文区），注释已改指那里。
+
 ### 2026-11-29 生成速度：先量再调（**未发版**）
 
 - **加了延迟打点**：`debug_requests` 补 4 列 —— `ttft_ms`（发请求→首个正文字符，含重试等待）、`total_ms`、`cache_hit_tokens` / `cache_miss_tokens`（DeepSeek 前缀缓存命中，其它通道恒 0）。回填走既有 `UPDATE ... last_insert_rowid` 那条路，不动三处 INSERT。

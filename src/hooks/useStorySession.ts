@@ -78,7 +78,10 @@ export function useStorySession(deps: StorySessionDeps) {
     await loadPardons(storyIdArg);
   };
 
-  const SUMMARY_MIN_REPLIES = 10;
+  // 2026-11-29（用户定）：10 → 20。
+  // 日摘要是"最近 3 天之后"唯一的记忆来源，不能关；但也不能一天聊十几句就发一次请求。
+  // 20 条大致是"确实聊开了一段"的下限。
+  const SUMMARY_MIN_REPLIES = 20;
   const refreshTimelineNodes = async (storyId: string) => {
     const nodes = await invoke<TimelineNodeDto[]>("list_timeline_nodes", { storyId });
     setTimelineNodes(nodes);

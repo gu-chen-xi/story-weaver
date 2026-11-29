@@ -1056,8 +1056,8 @@ pub async fn generate_reply_streaming(
     };
     // 3.5) 阶段摘要（C 层）：把"更早的、已被某段阶段摘要覆盖"的日摘要行合并成一行。
     //      放在 fit_recap 之前 —— 先压缩、再按预算裁剪，就能少丢东西。
-    //      「最近几天」在**生成阶段**就已排除（timeline::PHASE_KEEP_RECENT_DAYS），
-    //      所以这里的阶段区间与保留的日摘要细节**不会重叠**（否则提示词里会重复）。
+    //      「最近几天」是走**原文区**整段给出的，它们的日摘要本来就不进【前情提要】
+    //      （理由见 timeline.rs 里那段说明），所以这里的阶段区间与保留的日摘要细节不会重叠。
     let recap_lines_all: Vec<(usize, String)> = {
         let phases = crate::timeline::list_phase_summaries_in(&pool, &branch)
             .await

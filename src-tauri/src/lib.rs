@@ -1629,7 +1629,7 @@ async fn generate_day_summary(
     timeline::generate_day_summary(&lib_pool, &storyId, nodeId, force.unwrap_or(false)).await
 }
 
-/// 当天对话到量后自动生成/刷新当天日摘要（阈值：AI 回复条数，默认 10）
+/// 当天对话到量后自动生成/刷新当天日摘要（阈值：AI 回复条数，默认 20）
 #[tauri::command]
 async fn maybe_auto_day_summary(
     pool: tauri::State<'_, SqlitePool>,
@@ -1638,7 +1638,7 @@ async fn maybe_auto_day_summary(
     minReplies: Option<i64>,
 ) -> Result<Option<String>, String> {
     let lib_pool = pool.inner().clone();
-    timeline::maybe_auto_day_summary(&lib_pool, &storyId, nodeId, minReplies.unwrap_or(10)).await
+    timeline::maybe_auto_day_summary(&lib_pool, &storyId, nodeId, minReplies.unwrap_or(20)).await
 }
 
 /// ⑥ 阶段摘要（C 层）：攒够若干天（`PHASE_MIN_DAYS`）后，把**最老的一段**日摘要滚成一段阶段摘要。
