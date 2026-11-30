@@ -87,7 +87,7 @@
 | `chapters` | `ChaptersPage` | `views/ChaptersPage.tsx`（690 行） | **📖 历史章节**（3.11 阶段①~④ + 3.12 的章↔天拖拽/关联的天/本地扫描伏笔 + **3.15 的云端扫描伏笔**）：卡片墙/状态看板、统计卡、章卡、新建章圈天、伏笔区（规则 / 本地 / 云端三条来源）、导出全书；**只读聚合**，正文不在这里改 —— 详见 §七之补 |
 | `compliance` | `CompliancePage` | `views/CompliancePage.tsx`（159 行） | 合规与责任、使用者义务 |
 | `temp` | `TempPage` | `views/TempPage.tsx`（254 行） | 临时文件管理 |
-| `devtools` | `DevToolsPage` | `views/DevToolsPage.tsx`（229 行） | **开发者工具 · 请求快照**：只读查看"当时发给模型的原文"（七页签 + 按天筛选），**仅 DEV**（2026-10-31 整页重写，旧的概览/注入/体检/造样例/回顾试算全删） |
+| `devtools` | `DevToolsPage` | `views/DevToolsPage.tsx` | **开发者工具 · 请求快照**：只读查看"当时发给模型的原文"（七页签 + 按天筛选），**仅 DEV**（2026-10-31 整页重写，旧的概览/注入/体检/造样例/回顾试算全删）；**2026-11-30 加第八页「⚖ 演进判定」**（模型复核开关 + yes/no/unclear 记录） |
 
 ### 逻辑在哪（hooks）
 
@@ -311,7 +311,7 @@
 | `stories`（v3.3） | 新建表单含**前史/序章**（可空）；故事卡片上可再编辑，进 system 的【前史】段 |
 | `timeline`（v3.5） | ~~页底挂 `KeyMemories.tsx`~~ **2026-11-18 已删**：那是个全故事平铺的总面板，v3.16 记忆归属改多参与者后看不出"这条是谁的"。现在入口在**角色管理 → 角色详情卡 → 「🧠 记忆（N）」→ `views/MemoryModal.tsx`**（弹窗，`zIndex: 70`，压在角色弹窗 60 之上）。`views/KeyMemories.tsx` 降级成**卡片列表**（124 行，只渲染，不 invoke）；分组纯函数在 `lib/memory.ts`（`groupMemories` / `splitGroups` / `countFor`，`tests/memoryGroups.test.cjs` 7 项）。改 / 删 / 承诺徽标 / 导出 都保留（记忆卡会进提示词，错记必须能删） |
 | `chars`（v3.5） | 角色表单新增**外貌**（与过去/动机/目的/行为准则同级，约 300 字截断，**AI 不可改**）；属性条从四维变三维（体力/理智/存在感），情绪改由「当前状态」文字表达。**原「✨ 生成」/「✨ AI 生成立绘」入口已删**（2026-10-24，统一走插件面板） |
-| `devtools`（仅 DEV，2026-10-31 整页重写） | **只做一件事：请求快照** —— 只读查看"当时发给模型的原文"。左栏 320px：请求列表（`#id · 时间 · status` + 本轮输入前 40 字 + `tok ｜ 系统N 历史N 尾N`）+ **按天筛选下拉**（直接复用对话区药丸条的天数列：`buildDayTree` + `branchPathIds` → `flattenDays`，不从 `debug_requests` 反推）+「刷新」。右栏七个页签：`系统提示词` / `尾部协议` / `关键记忆` / `回顾检索` / `历史` / `本轮输入` / `AI 回复`（关键记忆从 `tail_block` 切 `【关键记忆】`，回顾检索从 `system_prompt` 切 `【相关旧日记忆】`；没注入时明确写原因）+ 字符数 + 「复制」。所有 `【…】` 段用主题橙加粗高亮；「历史」按真实换行渲染成一条一块（角色 chip + 字符数），不是一行挤着的 JSON。数据源是已有的 `debug_requests`（**不新增采集**）；**只在开发构建可见**（前端 `import.meta.env.DEV` + 后端 `dev_snapshot_guard()` 双保险） |
+| `devtools`（仅 DEV，2026-10-31 整页重写；2026-11-30 加第八页） | **主体是请求快照** —— 只读查看"当时发给模型的原文"。左栏 320px：请求列表（`#id · 时间 · status` + 本轮输入前 40 字 + `tok ｜ 系统N 历史N 尾N`）+ **按天筛选下拉**（直接复用对话区药丸条的天数列：`buildDayTree` + `branchPathIds` → `flattenDays`，不从 `debug_requests` 反推）+「刷新」。右栏七个页签：`系统提示词` / `尾部协议` / `关键记忆` / `回顾检索` / `历史` / `本轮输入` / `AI 回复`（关键记忆从 `tail_block` 切 `【关键记忆】`，回顾检索从 `system_prompt` 切 `【相关旧日记忆】`；没注入时明确写原因）+ 字符数 + 「复制」。所有 `【…】` 段用主题橙加粗高亮；「历史」按真实换行渲染成一条一块（角色 chip + 字符数），不是一行挤着的 JSON。**第八页「⚖ 演进判定」（2026-11-30）是独立数据源**（不是某个请求的快照，整页切换）：`evolution.judge` 开关（model / rules）+ `evolution_judges` 记录列表（yes 绿 / no 红 / unclear 黄，回退时 `model` 列为空）。数据源是已有的 `debug_requests`（**不新增采集**）；**只在开发构建可见**（前端 `import.meta.env.DEV` + 后端 `dev_snapshot_guard()` 双保险） |
 
 ---
 

@@ -2375,6 +2375,76 @@ async fn list_proposals(storyId: String) -> Result<Vec<evolution::Proposal>, Str
     evolution::list_proposals(&storyId).await
 }
 
+/// 演进判定的开关：`"model"`（默认）或 `"rules"`（纯关键词，应急回退）。
+/// 2026-11-30：模型复核的入口 —— 切 rules 就是 11-29 之前的老行为，不用发版。
+#[tauri::command]
+async fn get_evolution_judge() -> Result<String, String> {
+    let lib = db::library_pool().await.map_err(|e| e.to_string())?;
+    Ok(db::get_config(&lib, evolution::judge::CONFIG_KEY)
+        .await
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| "model".to_string()))
+}
+
+#[tauri::command]
+async fn set_evolution_judge(mode: String) -> Result<(), String> {
+    let m = mode.trim().to_string();
+    if m != "model" && m != "rules" {
+        return Err(format!("只接受 model / rules，收到：{m}"));
+    }
+    let lib = db::library_pool().await.map_err(|e| e.to_string())?;
+    db::set_config(&lib, evolution::judge::CONFIG_KEY, &m)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// 一条判定记录（devtools 的「演进判定」页用）
+#[derive(serde::Serialize)]
+struct JudgeRow {
+    id: i64,
+    node_id: i64,
+    kind: String,
+    verdict: String,
+    why: String,
+    matched: String,
+    model: String,
+    created_at: String,
+}
+
+/// 读判定记录。`no` / `unclear` 也在里面 ——
+/// "为什么这次没提案"和"为什么又提案"是**同一个需求**：我要能看见它怎么想的。
+#[tauri::command]
+async fn list_evolution_judges(
+    storyId: String,
+    limit: Option<i64>,
+) -> Result<Vec<JudgeRow>, String> {
+    let pool = crate::story_db::open_story_pool(&storyId)
+        .await
+        .map_err(|e| e.to_string())?;
+    let rows = sqlx::query(
+        "SELECT id, node_id, kind, verdict, why, matched, model, created_at
+         FROM evolution_judges ORDER BY id DESC LIMIT ?1",
+    )
+    .bind(limit.unwrap_or(50).clamp(1, 500))
+    .fetch_all(&pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    use sqlx::Row;
+    Ok(rows
+        .iter()
+        .map(|r| JudgeRow {
+            id: r.try_get(0).unwrap_or(0),
+            node_id: r.try_get(1).unwrap_or(0),
+            kind: r.try_get(2).unwrap_or_default(),
+            verdict: r.try_get(3).unwrap_or_default(),
+            why: r.try_get(4).unwrap_or_default(),
+            matched: r.try_get(5).unwrap_or_default(),
+            model: r.try_get(6).unwrap_or_default(),
+            created_at: r.try_get(7).unwrap_or_default(),
+        })
+        .collect())
+}
+
 /// **测试注入**：不依赖 AI 剧情信号，直接造一条待确认提案（验证拍板流程用）
 #[tauri::command]
 async fn selftest_inject_proposal(storyId: String, nodeId: Option<i64>) -> Result<String, String> {
@@ -2908,6 +2978,7 @@ pub fn run() {
             generate_story_reply_stream, list_recall_days,
             list_debug_requests, clear_debug_requests,
             analyze_evolution, list_proposals, confirm_proposal_group, confirm_proposals_batch, selftest_inject_proposal, reject_proposals_batch, get_evolution_require_approval, set_evolution_require_approval, reject_proposal_group,
+    get_evolution_judge, set_evolution_judge, list_evolution_judges,
             cancel_generation,
             create_branch, list_branches, delete_branch, rename_branch, set_current_branch, get_current_branch,
             list_snapshots, rollback_snapshot, preview_snapshot, make_edit_backup, keep_snapshot, purge_temporary_snapshots, list_audit_logs, list_event_logs,

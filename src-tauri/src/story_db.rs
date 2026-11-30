@@ -108,6 +108,8 @@ pub async fn apply_all_story_migrations(pool: &SqlitePool) {
     let _ = crate::stat_change::ensure_table(pool).await;
     // 章节（2026-10-30）：章 ↔ 天 多对多；只读聚合用
     let _ = crate::chapters::ensure_table(pool).await;
+    // 演进判定记录（2026-11-30）：模型复核的 yes/no/unclear 都留痕，devtools 可查
+    let _ = crate::evolution::judge::ensure_table(pool).await;
     // 修复孤儿 day 节点（2026-10-31）：主线「插入事件」曾经把 parent_id 写空（占位符错位），
     // 表现为树状图/药丸条里那一天飘到别处。这里按 sort_order 把它挂回前一个节点。
     let _ = repair_orphan_day_parents(pool).await;

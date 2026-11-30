@@ -551,6 +551,19 @@ pub const COMMANDS: &[Cmd] = &[
         name: "set_evolution_require_approval",
         domain: Domain::Write,
     },
+    // 2026-11-30：演进事件的模型复核（`evolution.judge`）
+    Cmd {
+        name: "get_evolution_judge",
+        domain: Domain::Read,
+    },
+    Cmd {
+        name: "set_evolution_judge",
+        domain: Domain::Write,
+    },
+    Cmd {
+        name: "list_evolution_judges",
+        domain: Domain::Read,
+    },
     Cmd {
         name: "reject_proposal_group",
         domain: Domain::Sensitive,

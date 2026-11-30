@@ -12,6 +12,10 @@ pub use new_entity::*;
 mod proposal;
 pub use proposal::*;
 
+// 2026-11-30：事件的模型复核（`evolution.judge` 可切回纯规则）。
+// `pub(crate)` 是因为 `story_db::apply_all_story_migrations` 要调它的建表。
+pub(crate) mod judge;
+
 use sqlx::Row;
 use sqlx::SqlitePool;
 use std::str::FromStr;
@@ -311,20 +315,21 @@ pub async fn analyze_evolution_in(
     // 2026-11-01：这一轮有没有发生「被拒之后又接受」的改判。改判轮通常**没有表白事件**
     // （她只是在普通对话里松口），所以关系跃迁的触发条件要单独带上它。
     let mut flipped_now = false;
+    // 2026-11-30：节点的日期标签提到块外 —— 模型复核（judge）也要用它当"场景"背景
+    let day_label: String =
+        sqlx::query_scalar("SELECT date_label FROM timeline_nodes WHERE id = ?1")
+            .bind(node_id)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| format!("节点 {node_id}"));
     {
         // 按**节点自己的分支**取（不是"当前分支"）：分析历史节点时也对得上
         let branch = crate::branch::branch_of_node(pool, node_id)
             .await
             .ok()
             .flatten();
-        let day_label: String =
-            sqlx::query_scalar("SELECT date_label FROM timeline_nodes WHERE id = ?1")
-                .bind(node_id)
-                .fetch_optional(pool)
-                .await
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| format!("节点 {node_id}"));
         let user_said_confession = extract_events(&last_user_text(&msgs))
             .iter()
             .any(|e| e.event_type == "confession");
@@ -445,6 +450,14 @@ pub async fn analyze_evolution_in(
     let has_rejection = events.iter().any(|e| e.event_type == "rejection");
     let has_care = events.iter().any(|e| e.event_type == "care");
     let has_conflict = events.iter().any(|e| e.event_type == "conflict");
+    // 2026-11-30：冲突要先过模型复核（`evolution.judge`，默认 model）。
+    // **惰性判定**：一个节点只跑一次模型 —— 同一轮剧情对不同方向的关系，结论是一样的。
+    let conflict_matched = events
+        .iter()
+        .find(|e| e.event_type == "conflict")
+        .map(|e| e.matched.clone())
+        .unwrap_or_default();
+    let mut conflict_ok: Option<bool> = None;
     // 第三批新增信号
     let has_sacrifice = events.iter().any(|e| e.event_type == "sacrifice");
     let has_betrayal = events.iter().any(|e| e.event_type == "betrayal");
@@ -865,6 +878,28 @@ pub async fn analyze_evolution_in(
 
         // D. 冲突 → 强度下降（关系推进：入队待拍板）
         if has_conflict && !cooling {
+            // 2026-11-30：先过模型复核。只有 yes 才往下走；`no` / `unclear` 都不生成提案
+            // （三条结论都会写进 evolution_judges，devtools 里能看见"为什么这次没提"）。
+            if conflict_ok.is_none() {
+                conflict_ok = Some(if crate::evolution::judge::model_enabled().await {
+                    let tier = crate::relations::strength_band(rel.strength);
+                    crate::evolution::judge::review_conflict(
+                        pool,
+                        node_id,
+                        &day_label,
+                        &conflict_matched,
+                        &text,
+                        tier,
+                    )
+                    .await
+                        == crate::evolution::judge::Verdict::Yes
+                } else {
+                    true // 切成 rules = 2026-11-29 之前的老行为（纯关键词）
+                });
+            }
+            if !conflict_ok.unwrap_or(true) {
+                continue;
+            }
             let new_strength = (rel.strength - 10).max(0);
             if new_strength < rel.strength {
                 let group: i64 =

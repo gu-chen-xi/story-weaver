@@ -28,11 +28,20 @@ type Detail = {
   system_prompt: string; history_json: string; user_text: string; tail_block: string; ai_reply: string;
 };
 
-type Tab = "system" | "history" | "user" | "tail" | "reply" | "memory" | "recall" | "pool";
+type Tab = "system" | "history" | "user" | "tail" | "reply" | "memory" | "recall" | "pool" | "judge";
 const TABS: [Tab, string][] = [
   ["system", "系统提示词"], ["tail", "尾部协议"], ["memory", "关键记忆"], ["recall", "回顾检索"], ["pool", "🔀 双池对比"],
   ["history", "历史"], ["user", "本轮输入"], ["reply", "AI 回复"],
+  // 2026-11-30：模型复核的开关与判定记录。`no` / `unclear` 也在这里 ——
+  // 用户抱怨"为什么这次没提案"和"为什么又提案"是同一个需求。
+  ["judge", "⚖ 演进判定"],
 ];
+
+/// 一条判定记录（与后端 `JudgeRow` 对齐）
+type JudgeRow = {
+  id: number; node_id: number; kind: string; verdict: string;
+  why: string; matched: string; model: string; created_at: string;
+};
 
 
 /// 把一段文本里的 【…】 段标出来（协议段/日期头都长这样），用来在快照里一眼找到分段。
@@ -152,6 +161,11 @@ export function DevToolsPage({ currentStory, nodes, branches, currentBranchId }:
     catch (e) { reportError("复制快照", e); }
   };
 
+  // 2026-11-30：「演进判定」是独立数据源（不是某个请求的快照），整页切换
+  if (tab === "judge") {
+    return <JudgePanel storyId={currentStory ? String(currentStory.id) : null} />;
+  }
+
   return (
     <div style={{ flex: 1, display: "flex", minWidth: 0, height: "100%" }}>
       {/* 左：请求列表 */}
@@ -231,6 +245,91 @@ export function DevToolsPage({ currentStory, nodes, branches, currentBranchId }:
                   : "（这一段是空的）")}
         </div>
       </div>
+    </div>
+  );
+}
+/// 「演进判定」面板（2026-11-30）。
+///
+/// 为什么单独一页、不放提案页：no / unclear **不是提案**，但它们正是
+/// "为什么这次没弹"的答案。放提案页会让待确认列表里混进一堆没通过的行。
+///
+/// 开关语义：model = 关键词提候选 + 模型判决；rules = 2026-11-29 之前的纯关键词（应急回退）。
+function JudgePanel({ storyId }: { storyId: string | null }) {
+  const toast = useToast();
+  const [mode, setMode] = useState<string>("model");
+  const [rows, setRows] = useState<JudgeRow[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    try {
+      setMode(await invoke<string>("get_evolution_judge"));
+    } catch (e) {
+      reportError("读判定开关", e);
+    }
+    if (!storyId) { setRows([]); return; }
+    try {
+      setRows(await invoke<JudgeRow[]>("list_evolution_judges", { storyId, limit: 100 }));
+    } catch (e) {
+      reportError("读判定记录", e);
+    }
+  };
+  useEffect(() => { void load(); }, [storyId]);
+
+  const flip = async (m: string) => {
+    if (busy || m === mode) return;
+    setBusy(true);
+    try {
+      await invoke("set_evolution_judge", { mode: m });
+      setMode(m);
+      toast(m === "model" ? "⚖ 已切成模型复核" : "⚖ 已切回纯关键词（11-29 之前的老行为）");
+    } catch (e) {
+      reportError("切换判定开关", e);
+    } finally { setBusy(false); }
+  };
+
+  // yes 绿 / no 红 / unclear 黄 —— 跟提醒条的语义色一致
+  const tone = (v: string) => (v === "yes" ? T.ok : v === "no" ? T.danger : T.warn);
+
+  return (
+    <div style={{ flex: 1, overflowY: "auto", padding: 16 }}>
+      <div style={{ fontSize: 13, fontWeight: 700 }}>演进判定（冲突复核）</div>
+      <div style={{ fontSize: 10.5, color: T.text3, marginTop: 3, marginBottom: 12 }}>
+        关键词表提候选 → 模型判 yes / no / unclear；只有 yes 才生成提案。回退时 model 列为空。
+      </div>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 14 }}>
+        {([["model", "模型复核"], ["rules", "纯关键词"]] as [string, string][]).map(([v, label]) => (
+          <button key={v} className="btn-press" disabled={busy} onClick={() => void flip(v)}
+            style={{
+              height: 28, padding: "0 12px", borderRadius: 7, cursor: busy ? "not-allowed" : "pointer", fontSize: 12,
+              border: `1px solid ${mode === v ? T.accent : T.line}`,
+              background: mode === v ? T.accentSoft : T.fill,
+              color: mode === v ? T.accent : T.text2,
+            }}>{label}</button>
+        ))}
+        <div style={{ flex: 1 }} />
+        <button className="btn-press" onClick={() => void load()}
+          style={{ height: 26, padding: "0 10px", borderRadius: 6, border: `1px solid ${T.line}`, background: T.fill, color: T.text2, cursor: "pointer", fontSize: 11.5 }}>刷新</button>
+      </div>
+
+      {!storyId && <div style={{ fontSize: 12, color: T.text3 }}>先选一个故事。</div>}
+      {storyId && rows.length === 0 && (
+        <div style={{ fontSize: 12, color: T.text3 }}>
+          还没有判定记录 —— 等一轮对话里出现疑似冲突的关键词（争吵 / 推开 / 摔门…）就会产生。
+        </div>
+      )}
+      {rows.map((r) => (
+        <div key={r.id} style={{ border: `1px solid ${T.line}`, borderRadius: 8, padding: "8px 10px", marginBottom: 6, background: T.panel }}>
+          <div style={{ display: "flex", gap: 8, fontSize: 11.5, alignItems: "baseline", flexWrap: "wrap" }}>
+            <span style={{ color: tone(r.verdict), fontWeight: 700 }}>{r.verdict.toUpperCase()}</span>
+            <span style={{ color: T.text3 }}>节点 {r.node_id}</span>
+            <span style={{ color: T.text2 }}>{r.kind}</span>
+            <span style={{ color: T.text3 }}>命中「{r.matched}」</span>
+            <div style={{ flex: 1 }} />
+            <span style={{ color: T.text3, fontSize: 10.5 }}>{r.model || "（回退规则）"} · {r.created_at}</span>
+          </div>
+          {r.why && <div style={{ marginTop: 4, fontSize: 11.5, color: T.text2, lineHeight: 1.7 }}>{r.why}</div>}
+        </div>
+      ))}
     </div>
   );
 }
