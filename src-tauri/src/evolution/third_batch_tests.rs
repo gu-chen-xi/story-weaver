@@ -48,14 +48,23 @@ fn bare_woye_is_not_acceptance() {
     );
 }
 
-/// **「推开」不算冲突**（2026-11-29 用户实测）：节点 21 里「怕传染所以推开他」被判成
-/// 「剧情出现冲突，强度下降」。它跟上面的「我也」是同一类坑 —— 泛词命中、语境相反。
+/// 「推开」现在是**故意的宽词**（2026-11-30）：词表负责提候选，模型负责判。
+///
+/// 历史沿革：11-29 它被删过（当时没有兜底，纯关键词必把"怕传染所以推开"判成冲突）；
+/// 11-30 加了模型复核之后**又加回来** —— 漏掉的代价比误判大：误判会被模型拦，
+/// 漏了模型连机会都没有。这条测试锁"它确实会进候选"，防止有人以为它又被删了。
 #[test]
-fn push_away_is_not_conflict() {
-    let ev = extract_events("（她被蹭得偏了偏头，抬手抵住他的额头推开一点）");
+fn push_away_is_a_candidate_for_the_judge() {
+    let ev = extract_events("（她抬手抵住他的额头推开一点）");
     assert!(
-        !ev.iter().any(|e| e.event_type == "conflict"),
-        "「推开」不该判成冲突：{ev:?}"
+        ev.iter().any(|e| e.event_type == "conflict"),
+        "「推开」应进冲突候选（交给模型判）：{ev:?}"
+    );
+    // 宽词表也顺手把"我生气"这种漏判补上（11-30 实测：单说"我生气"原来抓不到）
+    let angry = extract_events("「我生气，不是因为你提那件事。」");
+    assert!(
+        angry.iter().any(|e| e.event_type == "conflict"),
+        "「我生气」应进候选：{angry:?}"
     );
     // 真冲突仍然要认（词表里剩下的强信号）
     let ok = extract_events("（两人吵了起来，他摔门出去）");
