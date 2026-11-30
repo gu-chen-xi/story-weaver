@@ -350,6 +350,30 @@ pub fn strength_coop(name: &str) -> &'static str {
     ""
 }
 
+/// 关系强度图例【完整版】**只给检查功能用**（`check::local_rules::prompt_common`）。
+///
+/// 为什么检查需要全 5 档：检查是拿"某条关系的描述"去对照标尺，**要先知道每个档位是什么样**，
+/// 才能判断"这条描述跟当前强度矛盾不矛盾"。生成链路不需要 —— 它只演当前那一档。
+///
+/// 2026-11-30 拆分：生成用精简版（`strength_legend`），检查用这一版，避免一边精简把另一边也削了。
+pub fn strength_legend_full() -> String {
+    let mut s = String::from(
+        "Relationship strength (0-100, larger = closer; each band is [low, high), 100 belongs to the top band):",
+    );
+    for (name, lo, hi, desc, act, _) in STRENGTH_BANDS.iter() {
+        s.push_str(&format!(
+            "\n- {}-{} {} — Meaning: {} Performance: {}",
+            lo, hi, name, desc, act
+        ));
+    }
+    s.push_str(
+        "\nUse the band of the CURRENT value to set the social distance and the way the character performs.\
+         \nPre-existing facts carried by the relation type / note (kinship, forms of address, old grudges) stay valid.\
+         \nIf they conflict: the band decides the manner, the note decides the fact.",
+    );
+    s
+}
+
 /// 关系强度图例（注入【数据字典】）。
 ///
 /// 2026-11-30：**不再列 5 档**。模型只需要知道"当前这一档该怎么演"，而那已经写在

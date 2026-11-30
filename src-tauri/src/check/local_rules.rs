@@ -383,7 +383,7 @@ pub(super) fn prompt_common() -> String {
 关系方向读法：单向 = 数值只描述主动方投入；双向 = 双方相互义务与牺牲意愿。\n\
 \n\
 只输出 JSON，不要输出任何解释、不要用代码块包裹。\n",
-        crate::relations::strength_legend(),
+        crate::relations::strength_legend_full(),
         crate::relations::state_legend(),
     )
 }

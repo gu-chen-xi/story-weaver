@@ -194,6 +194,22 @@ fn single_direction_is_not_split() {
 /// 两套映射并存时模型会自己做隐式映射，映射错了就出现"疏离档却放行"（用户实测）。
 /// 现在由常量生成，这条测试守住"再有人手写一份"。
 #[test]
+fn check_uses_full_legend_generation_uses_short_one() {
+    // 2026-11-30 拆分：检查功能拿「描述 vs 标尺」对照，必须看到全 5 档；
+    // 生成链路只演当前档，看到全表反而要自己比对。
+    let full = super::strength_legend_full();
+    assert!(
+        full.contains("0-20 疏离") && full.contains("Meaning:"),
+        "检查用的图例必须是全 5 档：{full}"
+    );
+    let short = super::strength_legend();
+    assert!(
+        !short.contains("0-20 疏离"),
+        "生成用的图例不该再列 5 档（当前档在尾部给）：{short}"
+    );
+}
+
+#[test]
 fn coop_legend_is_generated_from_bands() {
     let s = coop_legend();
     // 2026-11-30：5 档不再进静态段（当前档的态度在尾部给），
