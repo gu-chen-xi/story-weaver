@@ -134,10 +134,39 @@ const REJECTION_SYSTEM: &str = "\
 只输出 JSON，不要任何别的话：
 {\"verdict\": \"yes|no|unclear\", \"why\": \"引用原文 + 40 字以内理由\"}";
 
-/// 按事件类型选 system 提示（同一根管道，两套规则）
+/// 承诺判定用的静态规则（2026-11-30）。
+///
+/// 词表 8 个已经够宽、`promise_is_valid` 有 5 层护栏，但剩下「反讽 / 决裂」那一类
+/// 跟承诺**长得一模一样**（「我保证再也不理你」「我永远不会原谅你」）——
+/// 那是靠词表永远分不开的，只能看语境。
+const PROMISE_SYSTEM: &str = "\
+你是剧情事件判定助手。软件的关键词表扫到了一段文字，怀疑这里发生了一次【承诺】——\
+一个角色对另一个角色做出了明确的许诺。\
+你的任务只有一个：结合下面这段真实剧情，判断它到底算不算「承诺」。
+
+下面这些**不算**承诺：
+
+- 反讽 / 赌气 / 决裂：「我保证再也不理你」「我永远不会原谅你」—— 那是**断交**，不是许诺；
+- 玩笑 / 夸张：「我发誓我饿了」「我保证不打死你」；
+- 敷衍 / 打岔：「我保证（笑）」「行行行我发誓」—— 没有真的把话立住；
+- 只是在**复述**过去的承诺（「我说过我保证过」「你答应过我的」）—— 那不是新承诺；
+- 条件句（「如果我保证…」）—— 那是假设，不是许诺。
+
+硬性规则（违反会被软件判为无效）：
+
+1. 只判「这一轮」发生的事。更早的剧情没给你，**没写的一律不知道**。
+2. 判断依据必须是剧情里**明确写出的台词或行为**，不许推测动机。
+3. **证据不足就选 unclear**，不要为了给出结论而选 yes。
+4. `why` 里必须**原样引用**剧情中的一小段（10~30 字）作为依据。
+
+只输出 JSON，不要任何别的话：
+{\"verdict\": \"yes|no|unclear\", \"why\": \"引用原文 + 40 字以内理由\"}";
+
+/// 按事件类型选 system 提示（同一根管道，三套规则）
 fn judge_system(kind: &str) -> &'static str {
     match kind {
         "rejection" => REJECTION_SYSTEM,
+        "promise" => PROMISE_SYSTEM,
         _ => CONFLICT_SYSTEM,
     }
 }
@@ -344,4 +373,19 @@ mod tests {
         assert!(u.contains("相识"));
         assert!(u.contains("（她推开他）"));
     }
+}
+
+/// 2026-11-30：同一根管道要能按 `kind` 选对提示词 —— 选错了（比如拒绝用了冲突的规则）
+/// 不会报错，只会静默判错，所以锁一条。
+#[test]
+fn judge_system_picks_by_kind() {
+    let c = judge_system("conflict");
+    let r = judge_system("rejection");
+    let p = judge_system("promise");
+    assert!(c.contains("冲突"), "conflict 应命中冲突规则");
+    assert!(r.contains("拒绝感情"), "rejection 应命中拒绝规则");
+    assert!(p.contains("承诺"), "promise 应命中承诺规则");
+    assert_eq!(judge_system("unknown"), c, "未知 kind 兜底到冲突");
+    assert_ne!(c, r);
+    assert_ne!(r, p);
 }

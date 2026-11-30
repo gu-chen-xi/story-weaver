@@ -303,8 +303,40 @@ pub async fn analyze_evolution_in(
     // 半句话开始，看不出是谁对谁说了什么（用户实测截图）。
     let round_text = memory_round(&msgs);
 
+    // 2026-11-30：节点的日期标签提到块外 —— 模型复核（judge）也要用它当"场景"背景
+    let day_label: String =
+        sqlx::query_scalar("SELECT date_label FROM timeline_nodes WHERE id = ?1")
+            .bind(node_id)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| format!("节点 {node_id}"));
     // 2. 提取事件 + 写日志
-    let events = extract_events(&text);
+    let mut events = extract_events(&text);
+    // 2026-11-30：**承诺走模型复核**。词表 8 个已经够宽、`promise_is_valid` 有 5 层护栏，
+    // 但剩下「反讽 / 决裂」那一类跟承诺长得一模一样（「我保证再也不理你」），
+    // 那是靠词表永远分不开的。承诺只进记忆卡、不改关系数据，所以判 no/unclear 时
+    // 只把这一条事件摘掉，其它事件（表白/冲突/…）照常往下走。
+    if let Some(idx) = events.iter().position(|e| e.event_type == "promise") {
+        if crate::evolution::judge::model_enabled().await {
+            let m = events[idx].matched.clone();
+            let yes = crate::evolution::judge::review(
+                pool,
+                node_id,
+                &day_label,
+                "promise",
+                &m,
+                &text,
+                "（未提供）",
+            )
+            .await
+                == crate::evolution::judge::Verdict::Yes;
+            if !yes {
+                events.remove(idx);
+            }
+        }
+    }
     log_events(pool, node_id, &events)
         .await
         .map_err(|e| e.to_string())?;
@@ -315,15 +347,7 @@ pub async fn analyze_evolution_in(
     // 2026-11-01：这一轮有没有发生「被拒之后又接受」的改判。改判轮通常**没有表白事件**
     // （她只是在普通对话里松口），所以关系跃迁的触发条件要单独带上它。
     let mut flipped_now = false;
-    // 2026-11-30：节点的日期标签提到块外 —— 模型复核（judge）也要用它当"场景"背景
-    let day_label: String =
-        sqlx::query_scalar("SELECT date_label FROM timeline_nodes WHERE id = ?1")
-            .bind(node_id)
-            .fetch_optional(pool)
-            .await
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| format!("节点 {node_id}"));
+
     {
         // 按**节点自己的分支**取（不是"当前分支"）：分析历史节点时也对得上
         let branch = crate::branch::branch_of_node(pool, node_id)

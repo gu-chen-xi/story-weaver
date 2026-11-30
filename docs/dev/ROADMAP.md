@@ -1653,7 +1653,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - **贡献政策（2026-11-28）**：确定「**不接受代码 PR、只收 issue 文字建议**」；新增 `CONTRIBUTING.md`（含 BDFL 治理与"想法可自由采用"）、`TRADEMARK.md`（名称/Logo 保留，fork 改名换图标）、`docs/legal/CLA-TEMPLATE.md`（**备用，未启用**）、`.github/pull_request_template.md`（先说清不合并）；`LICENSE` / `LICENSE-CONTENT` 未改。
 
 
-### 2026-11-30 拒绝判定接模型复核（**未发版**）
+### 2026-11-30 拒绝与承诺判定接模型复核（**未发版**）
 
 - **三层**：词表放宽 → 本地护栏 → 模型判决。跟冲突共用同一条管道（`judge.rs` 按 `kind` 选 system 提示词）。
 - **扩词**：原表只有 4 个精确句（「我不喜欢你」这类），现实里的拒绝几乎都漏。新增
@@ -1665,7 +1665,12 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
   而条件句检查写的是 `seg.starts_with("如果")` —— 被前缀兜住、**永远不成立**。
   `promise_is_valid` 从 2026-10-30 起一直受影响（E-AI-22 的"条件句"那半其实没真正生效）。
   修完补了回归测试 `conditional_guard_survives_speaker_prefix`。
-- **验证**：`cargo test --lib` **639**（+2）· `cargo fmt --check` 0。
+- **承诺（promise，同日补）**：词表 8 个够宽、`promise_is_valid` 有 5 层护栏，但「反讽 / 决裂」
+  （「我保证再也不理你」「我永远不会原谅你」）跟承诺**长得一模一样** —— 词表永远分不开，只能看语境。
+  承诺只进记忆卡、不改关系数据，所以判 `no` / `unclear` 时**只摘掉这一条事件**，其它事件照常走。
+- **judge 管道按 `kind` 选提示词**：conflict / rejection / promise 三套 system，加单测锁分支
+  （选错不会报错，只会静默判错 —— 这种错最难发现）。
+- **验证**：`cargo test --lib` **640**（+3）· `cargo fmt --check` 0。
 
 ### 2026-11-30 云端请求收敛：URL + HTTP 客户端（**未发版**）
 
