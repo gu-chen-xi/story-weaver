@@ -463,6 +463,14 @@ const GEN_STREAM_IDLE_TIMEOUT_SECS: u64 = 60;
 ///
 /// 为什么允许覆盖：超时链路只能用"一个只连不答的端口"来验，真等 90s 没法进 CI。
 /// 取值范围夹在 1..=600 秒 —— 就算误设也不会把超时关掉。
+/// 解析 `Retry-After` 头：只认**秒数**（`"30"`）。
+///
+/// HTTP-date 形式（`Wed, 21 Oct 2015 07:28:00 GMT`）要时间库，本项目没有 ——
+/// 解析不出就返回 `None`，调用方退回固定退避（1/3/9s）。够用：主流网关给的都是秒数。
+fn parse_retry_after(v: &str) -> Option<u64> {
+    v.trim().parse::<u64>().ok()
+}
+
 fn connect_timeout_secs() -> u64 {
     std::env::var("DREAMWEAVER_TEST_CONNECT_TIMEOUT_SECS")
         .ok()
@@ -1374,15 +1382,26 @@ pub async fn generate_reply_streaming(
             // 键名与 ollama::chat_once 保持一致（原生参数只在 options 里认）
             "options": { "num_ctx": ctx_window, "num_predict": max_tokens }
         }),
-        None => json!({
-            "model": model,
-            "messages": messages_json,
-            "max_tokens": max_tokens,
-            "stream": true,
-            // 2026-10-28：让上游在最后一块 SSE 里带 usage（OpenAI 兼容；DeepSeek 支持），
-            // 用来记录真实 prompt_tokens，校准本地估算。
-            "stream_options": { "include_usage": true }
-        }),
+        None => {
+            let mut b = json!({
+                "model": model,
+                "messages": messages_json,
+                "max_tokens": max_tokens,
+                "stream": true,
+                // 2026-10-28：让上游在最后一块 SSE 里带 usage（OpenAI 兼容；DeepSeek 支持），
+                // 用来记录真实 prompt_tokens，校准本地估算。
+                "stream_options": { "include_usage": true }
+            });
+            // 2026-11-30：**云端也要关思考**。以前只有 Ollama 那支有 `think: false`，
+            // 云端这支漏了 —— 而"思考吃光额度、content 恒空、界面报 AI 返回空内容"
+            // 这个坑在本地那支的注释里记着（见上面 Some 分支），只修了一半。
+            // 是否发送由 `model.disable_thinking` 控制（默认发；连 OpenAI 官方要关掉，
+            // 那边对未知参数返 400）。
+            if crate::api::disable_thinking(lib_pool).await {
+                b["thinking"] = json!({"type": "disabled"});
+            }
+            b
+        }
     };
 
     // 第五批（《现状说明》5.2）：**主生成链路原来完全没有超时** ——
@@ -1400,8 +1419,11 @@ pub async fn generate_reply_streaming(
     // ===== 2026-11-04（用户定）：429 / 5xx / 网络错误**自动重试** =====
     // 最多重试 3 次，退避 1s / 3s / 9s；只重试「还没吐出任何正文」的阶段 ——
     // 一旦开始流式，重试会把同一段正文放两遍，所以那之后只保留已收到的部分（见下面的中止分支）。
+    // 2026-11-30：**优先听服务方的 `Retry-After`**（限流时它比我们拍的固定值准），
+    // 最多等 60s —— 更久的话干等不如让用户自己决定要不要再试。
     const RETRY_DELAYS_SECS: [u64; 3] = [1, 3, 9];
     let mut attempt = 0usize;
+    let mut retry_after_hint: Option<u64> = None;
     // 2026-11-29：延迟打点起点。从"发请求前"开始算，**含重试等待** —— 用户感知就是这样。
     let t_begin = std::time::Instant::now();
     let sent: Result<reqwest::Response, String> = loop {
@@ -1416,6 +1438,13 @@ pub async fn generate_reply_streaming(
                 if status.is_success() {
                     break Ok(resp);
                 }
+                // 读 header 要在 `resp.text()` 之前 —— 那个调用会消费 resp
+                retry_after_hint = resp
+                    .headers()
+                    .get("retry-after")
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(parse_retry_after)
+                    .map(|n| n.clamp(1, 60));
                 let text = resp.text().await.unwrap_or_default();
                 let d = format!(
                     "HTTP {}: {}",
@@ -1439,7 +1468,9 @@ pub async fn generate_reply_streaming(
                 d
             }
         };
-        let wait = RETRY_DELAYS_SECS[attempt];
+        let wait = retry_after_hint
+            .take()
+            .unwrap_or(RETRY_DELAYS_SECS[attempt]);
         eprintln!("[gen] 第 {} 次失败，{wait}s 后重试：{detail}", attempt + 1);
         tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
         attempt += 1;
@@ -1882,7 +1913,7 @@ mod timeout_tests {
     #[tokio::test]
     async fn request_times_out_on_silent_upstream() {
         let (port, handle) = silent_server().await;
-        // 守卫禁止 `Client::new()`（防无超时客户端回潮），测试也用 builder 构造
+        // 测试也用 builder 构造 —— `http_guard.rs` 扫全仓禁止 `Client::new()`（2026-11-30 才真加上）
         let client = reqwest::Client::builder().build().unwrap();
         let req = client
             .post(format!("http://127.0.0.1:{port}/chat/completions"))
@@ -1910,7 +1941,7 @@ mod timeout_tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         drop(listener);
-        // 守卫禁止 `Client::new()`（防无超时客户端回潮），测试也用 builder 构造
+        // 测试也用 builder 构造 —— `http_guard.rs` 扫全仓禁止 `Client::new()`（2026-11-30 才真加上）
         let client = reqwest::Client::builder().build().unwrap();
         let req = client
             .post(format!("http://127.0.0.1:{port}/x"))

@@ -286,3 +286,19 @@ fn every_emit_carries_request_id() {
     }
     assert!(checked >= 8, "应至少检查到 8 处 emit，实际 {checked}");
 }
+
+/// 2026-11-30：`Retry-After` 只认秒数；HTTP-date 与垃圾值一律 `None`（退回固定退避）。
+/// 为什么不做 HTTP-date：要时间库，本项目没有；主流网关给的也都是秒数。
+#[test]
+fn retry_after_parses_seconds_only() {
+    assert_eq!(super::parse_retry_after("30"), Some(30));
+    assert_eq!(super::parse_retry_after(" 5 "), Some(5));
+    assert_eq!(super::parse_retry_after("0"), Some(0));
+    assert_eq!(
+        super::parse_retry_after("Wed, 21 Oct 2015 07:28:00 GMT"),
+        None
+    );
+    assert_eq!(super::parse_retry_after(""), None);
+    assert_eq!(super::parse_retry_after("-3"), None);
+    assert_eq!(super::parse_retry_after("abc"), None);
+}

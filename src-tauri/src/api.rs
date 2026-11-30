@@ -24,6 +24,20 @@ pub fn http_client() -> reqwest::Client {
         .expect("构造 HTTP 客户端失败")
 }
 
+/// 是否向云端请求发 `thinking: {"type":"disabled"}`（**默认 true**）。
+///
+/// 为什么需要这个开关：`thinking` 是 **DeepSeek 系的扩展字段，OpenAI 官方会对未知参数返 400**。
+/// 默认发——本项目默认模型就是 DeepSeek 系，而思考型模型不关思考时会：
+///   · 主对话：token 全进 reasoning、`content` 恒空 → 界面「AI 返回空内容」；
+///   · 测试连接：20 token 被思考吃光 → key 明明是好的却报失败。
+/// 连官方 API 的用户在 `configs` 表把 `model.disable_thinking` 设成 `"false"` 即可（暂未做 UI 开关）。
+pub async fn disable_thinking(lib: &SqlitePool) -> bool {
+    match db::get_config(lib, "model.disable_thinking").await {
+        Ok(Some(v)) => v.trim() != "false",
+        _ => true,
+    }
+}
+
 /// 云端 chat completions 的完整地址（**唯一拼法**）。
 ///
 /// 2026-11-30：原来 `api` / `generate_stream` / `check` / `pardon` / `timeline` /
@@ -70,12 +84,18 @@ pub async fn test_connection(pool: &SqlitePool) -> Result<TestResult, String> {
     };
 
     let url = chat_completions_url(&base_url);
-    let body = json!({
+    let mut body = json!({
         "model": model,
         "messages": [{"role": "user", "content": "请只回复两个字：你好"}],
         "max_tokens": 20,
         "stream": false
     });
+    // 2026-11-30：**测试连接必须关思考**。
+    // 思考型模型会把 20 个 token 全写进 reasoning、`content` 恒为空 ——
+    // 于是 key 明明是好的，"测试连接"却报失败（本地_rules / 摘要踩过同一个坑）。
+    if disable_thinking(pool).await {
+        body["thinking"] = json!({"type": "disabled"});
+    }
 
     let client = crate::api::http_client();
     let resp = client
@@ -121,7 +141,7 @@ pub async fn test_connection(pool: &SqlitePool) -> Result<TestResult, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::chat_completions_url;
+    use super::{chat_completions_url, disable_thinking};
 
     /// 尾斜杠必须吃掉：用户填 `…/v1` 与 `…/v1/` 必须等价。
     /// 多级路径也不许被截断（代理/兼容端点常见 `/openai/compat/v1` 这种）。
@@ -143,5 +163,25 @@ mod tests {
             chat_completions_url("https://x.com/openai/compat/v1/"),
             "https://x.com/openai/compat/v1/chat/completions"
         );
+    }
+    /// 2026-11-30：默认**要**发 `thinking: disabled`（思考模型不关会"空内容"）；
+    /// 设成 `"false"` 才关 —— 给连 OpenAI 官方的用户留的出口（那边对未知参数返 400）。
+    #[tokio::test]
+    async fn disable_thinking_defaults_true_and_can_be_turned_off() {
+        use sqlx::sqlite::SqlitePool;
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::query("CREATE TABLE configs (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(disable_thinking(&pool).await, "没设过 = 默认 true");
+        crate::db::set_config(&pool, "model.disable_thinking", "false")
+            .await
+            .unwrap();
+        assert!(!disable_thinking(&pool).await, "设成 false 应关掉");
+        crate::db::set_config(&pool, "model.disable_thinking", "true")
+            .await
+            .unwrap();
+        assert!(disable_thinking(&pool).await, "设回 true 应恢复");
     }
 }
