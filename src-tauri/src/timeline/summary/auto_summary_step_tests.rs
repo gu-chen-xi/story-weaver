@@ -148,17 +148,22 @@ async fn same_reply_count_does_not_run_twice() {
 #[test]
 fn footing_rule_splits_duty_with_strength() {
     let f = crate::relations::footing_rule();
-    for k in ["稳定", "紧张", "破裂"] {
-        assert!(f.contains(k), "态势规则缺 {k}：{f}");
-    }
-    for must in [
-        "烈度上限",
-        "愿不愿意配合",
-        "以态势定烈度",
-        "不接受无代价的和解",
-    ] {
+    // 分工与裁决留在静态段（这条是本测试的本意，别删）
+    for must in ["烈度上限", "愿不愿意配合", "以态势定烈度"] {
         assert!(f.contains(must), "态势规则缺「{must}」：{f}");
     }
+    // 2026-11-30：3 档的**具体表演**挪到尾部（只给当前档）——
+    // 但三档都必须有内容，不能因为搬家丢了
+    for k in ["稳定", "紧张", "破裂"] {
+        assert!(
+            !crate::relations::state_performance(k).is_empty(),
+            "态势 {k} 的表演描述不能为空"
+        );
+    }
+    assert!(
+        crate::relations::state_performance("破裂").contains("不接受无代价的和解"),
+        "破裂态必须写清「不接受无代价的和解」"
+    );
     // 强度段的标题不能再说"烈度"（那是态势的事）
     let coop = crate::relations::coop_legend();
     assert!(!coop.contains("烈度"), "配合度段不该管烈度：{coop}");

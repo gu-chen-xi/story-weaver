@@ -71,10 +71,7 @@ fn terminology_is_fixed_and_unambiguous() {
         "角色行应用「当下」：{char_line}"
     );
     let rel_line = crate::relations::rel_value_line("A", "B", 50, "稳定");
-    assert!(
-        rel_line.contains("关系态势"),
-        "关系行应用「关系态势」：{rel_line}"
-    );
+    assert!(rel_line.contains("态势"), "关系行应用「态势」：{rel_line}");
 }
 
 /// 情绪表演公式：一句话 + 四象限 + 两句话的反差。

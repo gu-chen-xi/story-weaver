@@ -277,17 +277,18 @@ pub fn direction_legend() -> String {
     s
 }
 
-/// 关系状态图例（跟强度档位一起注入；同样不能出现【】）
+/// 关系状态图例（跟强度图例一起注入）。
+///
+/// 2026-11-30：**不再列 3 档**，当前档的表演在尾部给（`state_performance`）。
+///
+/// 英文脚手架 + **保留中文枚举值**（数据里存的就是「稳定/紧张/破裂」，
+/// 纯英文解释会让模型对不上数据）。另外正文不能出现【】。
 pub fn state_legend() -> String {
-    // 英文脚手架 + **保留中文枚举值**（数据里存的就是「稳定/紧张/破裂」，
-    // 纯英文解释会让模型对不上数据）。详见 2026-10-22 的英文化试点记录。
-    let mut s = String::from(
-        "Relation footing (稳定/紧张/破裂 — the current footing BETWEEN THEM; it drives behaviour in conflict):",
-    );
-    for (name, meaning) in RELATION_STATES.iter() {
-        s.push_str(&format!("\n- {} — {}", name, meaning));
-    }
-    s
+    [
+        "Relation footing (稳定/紧张/破裂 — the footing BETWEEN THEM; 稳定 — 冲突止于拌嘴 / 紧张 — 容易升级为争执 / 破裂 — 出现回避、断绝、伤害性言行).",
+        "**The current footing and how to behave in it is given in the tail block「数值与当下」.**",
+    ]
+    .join("\n")
 }
 
 /// 【关系态势】的行为规则（v3.4，2026-10-22 补）。
@@ -301,10 +302,6 @@ pub fn state_legend() -> String {
 pub fn footing_rule() -> String {
     [
         "【关系态势】决定冲突的烈度上限（与关系强度分工：强度管「愿不愿意配合」，态势管「闹到什么程度」）：",
-        "- 稳定：可以拌嘴、可以冷脸，但不动手、不翻旧账、不断联；冲突后靠一句话或一个动作就能回缓。",
-        "- 紧张：会升级 —— 翻旧账、说重话、试探底线；事后**需要一件具体的事**才能缓和，一句话好不了。",
-        "- 破裂：出现回避（不见、不回）、断绝（搬走、断联）、伤害性言行；配合度整体下调一档，",
-        "  且**不接受无代价的和解**（想和好必须付出具体代价，不能靠撒娇或时间冲淡）。",
         "冲突时若态势与强度指向相反（强度高但态势紧张/破裂），**以态势定烈度**、以强度定语气温度 ——",
         "例：羁绊 + 破裂 = 越痛越狠，话说得越软越伤人。",
     ]
@@ -342,24 +339,21 @@ pub fn coop_legend() -> String {
     s
 }
 
-/// 关系强度档位图例（注入【数据字典】段，让 AI 按档位把握表演分寸）
-/// 注意：图例正文不能出现【】（提示词预览按【】切段，会被误拆成独立段落）
+/// 关系强度图例（注入【数据字典】）。
+///
+/// 2026-11-30：**不再列 5 档**。模型只需要知道"当前这一档该怎么演"，而那已经写在
+/// 尾部【数值与当下】里（`rel_value_line` / `strength_performance`）。
+/// 列全 5 档等于让它每轮读四段用不上的描述，还要自己比对当前是哪档。
+///
+/// 注意：图例正文不能出现【】（提示词预览按【】切段，会被误拆成独立段落）。
 pub fn strength_legend() -> String {
-    let mut s = String::from(
-        "Relationship strength (0-100, larger = closer; each band is [low, high), 100 belongs to the top band):",
-    );
-    for (name, lo, hi, desc, act, _) in STRENGTH_BANDS.iter() {
-        s.push_str(&format!(
-            "\n- {}-{} {} — Meaning: {} Performance: {}",
-            lo, hi, name, desc, act
-        ));
-    }
-    s.push_str(
-        "\nUse the band of the CURRENT value to set the social distance and the way the character performs.\
-         \nPre-existing facts carried by the relation type / note (kinship, forms of address, old grudges) stay valid.\
-         \nIf they conflict: the band decides the manner, the note decides the fact.",
-    );
-    s
+    [
+        "Relationship strength (0-100, larger = closer).",
+        "**The current band and how to perform it is given in the tail block「数值与当下」—— read that; do not look up a table.**",
+        "Pre-existing facts carried by the relation type / note (kinship, forms of address, old grudges) stay valid.",
+        "If they conflict: the current band decides the manner, the note decides the fact.",
+    ]
+    .join("\n")
 }
 
 // ===== 关系条目的两种渲染：「方向和关系」（稳定，进 system）与「数值与状态」（易变，进尾部块）=====
@@ -374,17 +368,47 @@ pub fn rel_direction_line(text: &str, dir: &str, desc: &str) -> String {
     format!("- {}（方向：{}{}）", text, dir, d)
 }
 
-/// 「数值与状态」一条：A → B：强度 83（羁绊）｜状态：稳定
+/// 「数值与状态」一条：A → B 现在是怎样的关系、该怎么演（**不带数值**）。
+///
+/// 2026-11-30：原来输出「强度 83（羁绊）｜关系态势：稳定（冲突止于拌嘴）」，
+/// 模型拿到后还得回【数据字典】里翻"羁绊该怎么演"。现在直接把当前档的表演写在这里、
+/// 数值去掉 —— 少一次查表，也和「模型不碰数字」的原则一致。
 pub fn rel_value_line(from: &str, to: &str, strength: i64, state: &str) -> String {
+    let band = strength_band(strength);
+    let st = state.trim();
     format!(
-        "- {} → {}：强度 {}（{}）｜关系态势：{}（{}）",
+        "- {} → {}：关系「{}」——{}；态势「{}」——{}",
         from,
         to,
-        strength,
-        strength_band(strength),
-        state,
-        relation_state_meaning(state)
+        band,
+        strength_performance(band),
+        st,
+        state_performance(st)
     )
+}
+
+/// 强度档位名 → 当前该怎么演（取 `STRENGTH_BANDS` 的 Performance 一栏）。
+///
+/// 只在尾部用：静态段已不再列全 5 档（2026-11-30 改）。
+pub fn strength_performance(name: &str) -> &'static str {
+    for (n, _lo, _hi, _desc, act, _coop) in STRENGTH_BANDS.iter() {
+        if n == &name {
+            return act;
+        }
+    }
+    ""
+}
+
+/// 关系态势 → 当前该怎么做（只在尾部用；静态段只留分工与裁决，不再列全 3 档）。
+///
+/// 2026-11-30：原来 3 档全列在【关系态势】里，模型得自己比对"现在是哪一档"。
+/// 现在只给当前档 —— 另两档的描述本来就用不上，白占注意力。
+pub fn state_performance(state: &str) -> &'static str {
+    match state.trim() {
+        "紧张" => "会升级 —— 翻旧账、说重话、试探底线；事后**需要一件具体的事**才能缓和，一句话好不了。",
+        "破裂" => "出现回避（不见、不回）、断绝（搬走、断联）、伤害性言行；配合度整体下调一档，且**不接受无代价的和解**（想和好必须付出具体代价，不能靠撒娇或时间冲淡）。",
+        _ => "可以拌嘴、可以冷脸，但不动手、不翻旧账、不断联；冲突后靠一句话或一个动作就能回缓。",
+    }
 }
 
 /// 断言档位划分（自测）：边界左闭右开、100 归顶档

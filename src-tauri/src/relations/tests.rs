@@ -55,7 +55,11 @@ fn legend_has_no_section_marker() {
     let legend = super::strength_legend();
     assert!(!legend.contains('【'), "图例不应包含【标记");
     assert!(!legend.contains('】'), "图例不应包含】标记");
-    assert!(legend.contains("0-20 疏离") && legend.contains("80-100 羁绊"));
+    // 2026-11-30：不再列全 5 档 —— 当前档的表演由尾部给，图例只需指向它
+    assert!(
+        legend.contains("数值与当下"),
+        "强度图例应指向尾部的当前档：{legend}"
+    );
     let sl = super::state_legend();
     assert!(
         !sl.contains('【') && !sl.contains('】'),
@@ -97,13 +101,20 @@ fn relation_rows_split_into_two_kinds() {
     assert!(d.contains("说明：两人高中同学"), "缺少说明：{d}");
     assert!(!d.contains("强度"), "方向行不应出现强度：{d}");
     assert!(!d.contains("83"), "方向行不应出现数值：{d}");
-    // 「数值与状态」行：强度 + 档位 + 状态 + 含义
+    // 「数值与状态」行（2026-11-30 改）：只给**当前档 + 该怎么演**，不带数值
     let v = super::rel_value_line("宸熙", "夏婉琴", 83, "稳定");
-    assert!(v.contains("强度 83（羁绊）"), "缺少强度档位：{v}");
+    assert!(v.contains("关系「羁绊」"), "缺少当前档位：{v}");
     assert!(
-        v.contains("关系态势：稳定（冲突止于拌嘴）"),
-        "缺少态势含义：{v}"
+        v.contains("愿意牺牲或背负") || v.contains("为对方破例"),
+        "羁绊档应带上表演描述：{v}"
     );
+    assert!(v.contains("态势「稳定」"), "缺少当前态势：{v}");
+    assert!(
+        v.contains("可以拌嘴、可以冷脸"),
+        "稳定态应带上行为指引：{v}"
+    );
+    assert!(!v.contains("83"), "不该再输出强度数值：{v}");
+    assert!(!v.contains("强度"), "不该再出现「强度」字样：{v}");
     // 状态含义只随数值行出现，方向行不得带状态
     assert!(!d.contains("状态"), "方向行不应出现状态：{d}");
 }
@@ -120,10 +131,6 @@ fn legends_do_not_repeat_titles() {
         "强度图例标题异常：{s}"
     );
     assert!(st.starts_with("Relation footing"), "态势图例标题异常：{st}");
-    assert!(
-        s.contains("疏离") && s.contains("羁绊"),
-        "档位名应保留中文：{s}"
-    );
     for text in [&s, &st] {
         assert!(
             !text.contains('【') && !text.contains('】'),
@@ -252,8 +259,8 @@ fn state_and_present_moment_use_distinct_words() {
     );
     let line = rel_value_line("A", "B", 83, "稳定");
     assert!(
-        line.contains("关系态势"),
-        "关系值行应用「关系态势」而不是「状态」：{line}"
+        line.contains("态势"),
+        "关系值行应用「态势」而不是「状态」：{line}"
     );
     assert!(!line.contains("状态"), "关系值行不该再出现「状态」：{line}");
 
