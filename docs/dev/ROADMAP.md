@@ -1687,10 +1687,33 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
   负向实测过（注入必红、还原必绿）。
 - **验证**：`cargo test --lib` **635**（+1 守卫）· `cargo fmt --check` 0。
 
+### 2026-11-30 云端请求加固：关思考 + Retry-After（**未发版**）
+
+- **云端主链路漏关思考**（真 bug）：`thinking: disabled` 原来只有 Ollama 那支有（`think: false`），
+  云端 body 一个开关都没有 —— 思考型模型会把 token 全写进 reasoning、`content` 恒空，
+  界面表现就是「AI 返回空内容」。现在云端也发了，由 `model.disable_thinking` 控制（**默认 true**）。
+- **测试连接也漏了**（必现）：`max_tokens: 20` + 没关思考 → 思考型模型 20 token 全进 reasoning，
+  `content` 空 → **key 明明是好的却报失败**。已关。
+- **`model.disable_thinking`**：默认 `true`。为什么需要开关：`thinking` 是 DeepSeek 系扩展字段，
+  **OpenAI 官方对未知参数返 400**。设置页「测试连接」右边有勾选框（随「保存设置」落库）。
+- **429 优先听 `Retry-After`**：以前固定 1/3/9s；现在先读响应头（只认秒数，HTTP-date 要时间库、项目没有），
+  最多等 60s，读不到再退回固定退避。注意：读 header 必须在 `resp.text()` **之前**，那个调用会消费 response。
+- **验证**：`cargo test --lib` 新增 2 条（`retry_after_parses_seconds_only` / `disable_thinking_defaults_true_and_can_be_turned_off`）。
+
+### 2026-11-30 配色收尾：提醒条变体 + 阴影/遮罩 token（**未发版**）
+
+- **原则定死**：变体**只收有第二处在用的**，不是"值像不像"。判断标准写进 `DESIGN.md §3.4 / §6`。
+- **提醒条**：红 `.4`（4 处）→ `T.dangerLineMid`、红 `.55`（4 处）→ `T.dangerLineStrong`。
+  其余 12 个变体各 1 处，**保留裸值并登记**（每处调的手感，收 token 只是搬家）。
+- **阴影/遮罩**：扫出 15 种 `rgba(0,0,0,X)` 共 55 处。遮罩 `.55`（12 处）→ `T.scrim`；
+  主弹窗阴影 `0 30px 80px rgba(0,0,0,.6)`（11 处）→ `T.shadowModal`（**收整条**，只收颜色等于没收）。
+  其余 20 种各 1~2 处保留。顺带纠正旧文档「30+ 处」→ 实测 55 处，且 `.55`/`.6` 用途不同（遮罩/阴影）。
+
 ### 2026-11-30 演进事件加模型复核（**未发版**）
 
 - **架构换层**：关键词表**提候选** → 模型**判 `yes` / `no` / `unclear`** → 只有 `yes` 才生成提案。
-  只做**冲突**这一类（E-AI-40 的现场），其它事件类型暂时不动 —— 一次全改的回归风险太大。
+  当天分三批铺开：先 `conflict`（E-AI-40 的现场），再 `rejection`、最后 `promise`；
+  **`acceptance` 不动**（有专用护栏、只在关系跃迁里用，用户拍板）。
 - **为什么不让模型"重新分类"**：判断题比分类题准（选项少、边界清），而且不会把 conflict 判成 rejection
   导致提案类型漂移、用户困惑。模型只回答"这算不算"。
 - **`unclear` 必须有**：不给它这个出口，它就得在 yes/no 里硬选；而候选是关键词提的、带先验，

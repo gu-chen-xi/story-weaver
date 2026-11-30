@@ -276,7 +276,7 @@
 
 | 弹窗 | 文件 | 触发 |
 |---|---|---|
-| 设置 | `views/SettingsModal.tsx`（235 行） | 左栏底部 ⚙；三个页签 `api` / `debug` / `data` |
+| 设置 | `views/SettingsModal.tsx`（260 行） | 左栏底部 ⚙；三个页签 `api` / `debug` / `data`。**「关闭模型思考」勾选框**（2026-11-30）在「测试连接」右边，随「保存设置」落库（默认开；连 OpenAI 官方 API 要取消勾选） |
 | 导出 | `views/ExportModal.tsx`（91 行） | 剧情区导出入口（节点范围 / 内容模式 / 格式） |
 | 检查报告 | `views/CheckReportModal.tsx`（203 行） | 角色页 / 世界观页点「检查」 |
 | 插入事件 | `views/InsertEventModal.tsx`（107 行） | 剧情页固定头部的「⏳ 插入事件」（只在有空白期时打开）；**空档不止一段时多一个「插到哪段空白期」下拉**（`:58`，2026-11-04） |
