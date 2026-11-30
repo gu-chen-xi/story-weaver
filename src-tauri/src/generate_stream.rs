@@ -1358,7 +1358,7 @@ pub async fn generate_reply_streaming(
     };
     let url = match &ollama_on {
         Some(cfg) => format!("{}/api/chat", cfg.base_url.trim_end_matches('/')),
-        None => format!("{}/chat/completions", base_url.trim_end_matches('/')),
+        None => crate::api::chat_completions_url(&base_url),
     };
     let body = match &ollama_on {
         Some(_) => json!({

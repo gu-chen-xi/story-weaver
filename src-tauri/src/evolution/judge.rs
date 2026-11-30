@@ -210,7 +210,7 @@ async fn call_model(
         "stream": false,
         "thinking": {"type": "disabled"}
     });
-    let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
+    let url = crate::api::chat_completions_url(&base_url);
     let resp = reqwest::Client::new()
         .post(&url)
         .bearer_auth(&api_key)

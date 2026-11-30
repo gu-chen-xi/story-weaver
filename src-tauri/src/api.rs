@@ -4,6 +4,19 @@ use sqlx::SqlitePool;
 use crate::db;
 use crate::keychain;
 
+/// 云端 chat completions 的完整地址（**唯一拼法**）。
+///
+/// 2026-11-30：原来 `api` / `generate_stream` / `check` / `pardon` / `timeline` /
+/// `evolution::judge` 六个模块各拼各的 `format!("{}/chat/completions", base.trim_end_matches('/'))`。
+/// 收敛到这里的原因不是"整洁"，而是**将来接第二个协议时只改一处**：
+/// 协议分叉（chat/completions ↔ responses）的入口应该是这里 + `StreamProtocol`，
+/// 而不是散在五个模块里。
+///
+/// 尾斜杠一律吃掉：用户填 `https://api.deepseek.com/v1/` 和 `…/v1` 必须等价。
+pub fn chat_completions_url(base_url: &str) -> String {
+    format!("{}/chat/completions", base_url.trim_end_matches('/'))
+}
+
 #[derive(serde::Serialize)]
 pub struct TestResult {
     pub ok: bool,
@@ -36,7 +49,7 @@ pub async fn test_connection(pool: &SqlitePool) -> Result<TestResult, String> {
         }
     };
 
-    let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
+    let url = chat_completions_url(&base_url);
     let body = json!({
         "model": model,
         "messages": [{"role": "user", "content": "请只回复两个字：你好"}],
@@ -84,4 +97,31 @@ pub async fn test_connection(pool: &SqlitePool) -> Result<TestResult, String> {
         detail: format!("HTTP 200，model={model}"),
         reply: Some(reply),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::chat_completions_url;
+
+    /// 尾斜杠必须吃掉：用户填 `…/v1` 与 `…/v1/` 必须等价。
+    /// 多级路径也不许被截断（代理/兼容端点常见 `/openai/compat/v1` 这种）。
+    #[test]
+    fn url_swallows_trailing_slash() {
+        assert_eq!(
+            chat_completions_url("https://api.deepseek.com/v1"),
+            "https://api.deepseek.com/v1/chat/completions"
+        );
+        assert_eq!(
+            chat_completions_url("https://api.deepseek.com/v1/"),
+            "https://api.deepseek.com/v1/chat/completions"
+        );
+        assert_eq!(
+            chat_completions_url("http://127.0.0.1:11434/"),
+            "http://127.0.0.1:11434/chat/completions"
+        );
+        assert_eq!(
+            chat_completions_url("https://x.com/openai/compat/v1/"),
+            "https://x.com/openai/compat/v1/chat/completions"
+        );
+    }
 }

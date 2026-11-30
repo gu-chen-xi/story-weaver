@@ -165,7 +165,7 @@ async fn real_deepseek_stream_smoke() {
         std::env::var("DREAMWEAVER_SMOKE_MODEL").unwrap_or_else(|_| "deepseek-chat".to_string());
     let client = reqwest::Client::new();
     let resp = client
-        .post(format!("{}/chat/completions", base.trim_end_matches('/')))
+        .post(crate::api::chat_completions_url(&base))
         .bearer_auth(key)
         .json(&serde_json::json!({
             "model": model,

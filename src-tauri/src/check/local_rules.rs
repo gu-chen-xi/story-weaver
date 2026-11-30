@@ -508,7 +508,7 @@ pub async fn check_board_ai(
     // 校对不需要思考：显式关掉（思考会吃光额度导致正文为空 —— 日摘要踩过这个坑）
     body["thinking"] = serde_json::json!({"type": "disabled"});
 
-    let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
+    let url = crate::api::chat_completions_url(&base_url);
     let resp = reqwest::Client::new()
         .post(&url)
         .bearer_auth(&api_key)

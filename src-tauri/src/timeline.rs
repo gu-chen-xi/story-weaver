@@ -47,7 +47,7 @@ pub(crate) async fn call_summary_model(
     let api_key = crate::keychain::get_api_key("openai_api_key".to_string())
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "未设置 API Key".to_string())?;
-    let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
+    let url = crate::api::chat_completions_url(&base_url);
 
     // 用 1500 额度重试一次：思考模式下 max_tokens 太小会被思考内容吃光，导致正文为空
     let attempts: [(usize, bool); 2] = [(1500, true), (1500, false)];
