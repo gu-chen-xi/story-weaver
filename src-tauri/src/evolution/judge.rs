@@ -373,19 +373,97 @@ mod tests {
         assert!(u.contains("相识"));
         assert!(u.contains("（她推开他）"));
     }
-}
 
-/// 2026-11-30：同一根管道要能按 `kind` 选对提示词 —— 选错了（比如拒绝用了冲突的规则）
-/// 不会报错，只会静默判错，所以锁一条。
-#[test]
-fn judge_system_picks_by_kind() {
-    let c = judge_system("conflict");
-    let r = judge_system("rejection");
-    let p = judge_system("promise");
-    assert!(c.contains("冲突"), "conflict 应命中冲突规则");
-    assert!(r.contains("拒绝感情"), "rejection 应命中拒绝规则");
-    assert!(p.contains("承诺"), "promise 应命中承诺规则");
-    assert_eq!(judge_system("unknown"), c, "未知 kind 兜底到冲突");
-    assert_ne!(c, r);
-    assert_ne!(r, p);
+    /// 2026-11-30：同一根管道要能按 `kind` 选对提示词 —— 选错了（比如拒绝用了冲突的规则）
+    /// 不会报错，只会静默判错，所以锁一条。
+    #[test]
+    fn judge_system_picks_by_kind() {
+        let c = judge_system("conflict");
+        let r = judge_system("rejection");
+        let p = judge_system("promise");
+        assert!(c.contains("冲突"), "conflict 应命中冲突规则");
+        assert!(r.contains("拒绝感情"), "rejection 应命中拒绝规则");
+        assert!(p.contains("承诺"), "promise 应命中承诺规则");
+        assert_eq!(judge_system("unknown"), c, "未知 kind 兜底到冲突");
+        assert_ne!(c, r);
+        assert_ne!(r, p);
+    }
+    /// **诊断：六个角度的判定矩阵**（会真的调模型、花 token）。
+    ///
+    /// 跑法：`cargo test --lib diag_judge_matrix -- --ignored --nocapture`
+    /// 依赖：dev 数据根（`src-tauri/target/debug/data`）+ 凭据库里有 Key。
+    /// 判定记录会写进 story 5 的 `evolution_judges`（新表，不碰剧情数据）。
+    #[tokio::test]
+    #[ignore = "诊断用：会真的调模型"]
+    async fn diag_judge_matrix() {
+        // 路径从 CARGO_MANIFEST_DIR 推（= src-tauri），不写死本机绝对路径
+        let dev_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("debug")
+            .join("data");
+        std::env::set_var("DREAMWEAVER_DATA_DIR", &dev_root);
+        let pool = crate::story_db::open_story_pool("5").await.unwrap();
+        ensure_table(&pool).await;
+
+        // (kind, matched, 文本, 期望)
+        let cases: Vec<(&str, &str, &str, &str)> = vec![
+            // ① 冲突·误判方向：撒娇/关心，不该判冲突（E-AI-40 的现场）
+            (
+                "conflict",
+                "推开",
+                "（她抬手抵住他的额头推开一点）蹭归蹭，别贴脸，你还在发烧",
+                "no",
+            ),
+            // ② 冲突·真判：真吵架
+            (
+                "conflict",
+                "摔门",
+                "[用户]你根本不懂我\n[AI]（他猛地站起来，摔门出去）",
+                "yes",
+            ),
+            // ③ 拒绝·误判方向：「对不起」是道歉，不是拒绝感情
+            (
+                "rejection",
+                "对不起",
+                "[用户]我喜欢你\n[AI]「对不起，我迟到了。」",
+                "no",
+            ),
+            // ④ 拒绝·真判：好人卡
+            (
+                "rejection",
+                "我们不合适",
+                "[用户]我喜欢你\n[AI]「对不起，我们不合适。」",
+                "yes",
+            ),
+            // ⑤ 承诺·误判方向：决裂句长得像承诺（E-AI-22 那一类）
+            ("promise", "我保证", "[AI]「我保证再也不理你了。」", "no"),
+            // ⑥ 承诺·真判：明确许诺
+            (
+                "promise",
+                "我答应你",
+                "[用户]你会回来吗\n[AI]「我答应你，等我回来。」",
+                "yes",
+            ),
+        ];
+
+        let mut pass = 0;
+        let mut fail = 0;
+        for (kind, matched, text, expect) in &cases {
+            let v = review(&pool, 23, "第 10 天 晚间", kind, matched, text, "相识").await;
+            let got = v.as_str();
+            let ok = got == *expect;
+            if ok {
+                pass += 1
+            } else {
+                fail += 1
+            }
+            println!(
+                "{} {kind:10} 期望={expect:8} 实际={got:8} | {}",
+                if ok { "✓" } else { "✗" },
+                text.replace('\n', " / ")
+            );
+        }
+        println!("\n通过 {pass} / 失败 {fail}");
+        assert_eq!(fail, 0, "有 {fail} 条判定不符合预期 —— 看上面的 why 输出");
+    }
 }
