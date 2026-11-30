@@ -1653,6 +1653,20 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - **贡献政策（2026-11-28）**：确定「**不接受代码 PR、只收 issue 文字建议**」；新增 `CONTRIBUTING.md`（含 BDFL 治理与"想法可自由采用"）、`TRADEMARK.md`（名称/Logo 保留，fork 改名换图标）、`docs/legal/CLA-TEMPLATE.md`（**备用，未启用**）、`.github/pull_request_template.md`（先说清不合并）；`LICENSE` / `LICENSE-CONTENT` 未改。
 
 
+### 2026-11-30 拒绝判定接模型复核（**未发版**）
+
+- **三层**：词表放宽 → 本地护栏 → 模型判决。跟冲突共用同一条管道（`judge.rs` 按 `kind` 选 system 提示词）。
+- **扩词**：原表只有 4 个精确句（「我不喜欢你」这类），现实里的拒绝几乎都漏。新增
+  「我们不合适 / 你是个好人 / 对不起 / 别这样 / 算了吧 / 不可能的 / 现在不想 / 我不想」。
+  漏判的后果不是"少一条记忆"，而是 `evolution.rs` 里「表白被拒 → 强度 −15」不成立，**关系白不动**。
+- **护栏**（`rejection_is_valid`）：转述（「他说我不喜欢你」）/ 否定（「不是我不喜欢你」）/
+  条件句（「如果你拒绝我」）三类零成本挡掉 —— 挡掉就不花模型的钱。
+- **顺带修的真 bug**：新增 `strip_speaker()`。真实链路把这一轮拼成 `[用户] … [AI] …` 再交给规则引擎，
+  而条件句检查写的是 `seg.starts_with("如果")` —— 被前缀兜住、**永远不成立**。
+  `promise_is_valid` 从 2026-10-30 起一直受影响（E-AI-22 的"条件句"那半其实没真正生效）。
+  修完补了回归测试 `conditional_guard_survives_speaker_prefix`。
+- **验证**：`cargo test --lib` **639**（+2）· `cargo fmt --check` 0。
+
 ### 2026-11-30 云端请求收敛：URL + HTTP 客户端（**未发版**）
 
 - **URL**（`dad23f9`）：6 处手拼 `format!("{}/chat/completions", base.trim_end_matches('/'))` 收敛到

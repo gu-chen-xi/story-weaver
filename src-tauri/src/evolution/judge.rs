@@ -87,7 +87,7 @@ pub async fn model_enabled() -> bool {
 }
 
 /// 判定用的静态规则（进 system，不随剧情变）
-const JUDGE_SYSTEM: &str = "\
+const CONFLICT_SYSTEM: &str = "\
 你是剧情事件判定助手。软件的关键词表扫到了一段文字，怀疑这里发生了一次【冲突】——它会降低两个角色之间的关系强度。\
 你的任务只有一个：结合下面这段**真实剧情**，判断它到底算不算冲突。
 
@@ -107,10 +107,50 @@ const JUDGE_SYSTEM: &str = "\
 只输出 JSON，不要任何别的话：
 {\"verdict\": \"yes|no|unclear\", \"why\": \"引用原文 + 40 字以内理由\"}";
 
+/// 拒绝判定用的静态规则（2026-11-30，跟冲突共用同一条管道）。
+///
+/// 跟冲突的差别：拒绝是"回应感情"，而**同一句话可能拒绝的是别的事**
+/// （「对不起，我迟到了」「我不要这个」）。所以重点不是语气多激烈，
+/// 而是 **有没有在回应表白**。
+const REJECTION_SYSTEM: &str = "\
+你是剧情事件判定助手。软件的关键词表扫到了一段文字，怀疑这里发生了一次【拒绝】——\
+一个角色拒绝了另一个角色的**感情 / 表白**。\
+你的任务只有一个：结合下面这段真实剧情，判断它到底算不算「拒绝感情」。
+
+下面这些**不算**拒绝（要么是「没表态」，要么拒绝的是别的事）：
+
+- 拒绝的是别的东西：「对不起，我迟到了」「我不要这个」「别这样（指动作）」—— 跟感情无关；
+- 客气推脱、拖延：「再说吧」「让我想想」「我现在不想谈这个」—— 那是**不确定**，不是拒绝；
+- 玩笑、反讽、口是心非：后面跟着软化、改口，或明显在逗对方；
+- 她只是在推掉一个**具体提议**，没有对「在一起」这件事表态。
+
+硬性规则（违反会被软件判为无效）：
+
+1. 只判「这一轮」发生的事。更早的剧情没给你，**没写的一律不知道**。
+2. 判断依据必须是剧情里**明确写出的台词或行为**，不许推测动机。
+3. **证据不足就选 unclear**，不要为了给出结论而选 yes。
+4. `why` 里必须**原样引用**剧情中的一小段（10~30 字）作为依据。
+
+只输出 JSON，不要任何别的话：
+{\"verdict\": \"yes|no|unclear\", \"why\": \"引用原文 + 40 字以内理由\"}";
+
+/// 按事件类型选 system 提示（同一根管道，两套规则）
+fn judge_system(kind: &str) -> &'static str {
+    match kind {
+        "rejection" => REJECTION_SYSTEM,
+        _ => CONFLICT_SYSTEM,
+    }
+}
+
 /// 组装 user 消息：场景 + 关系档位 + 剧情
-fn build_user(day_label: &str, matched: &str, round_text: &str, tier: &str) -> String {
+fn build_user(kind: &str, day_label: &str, matched: &str, round_text: &str, tier: &str) -> String {
+    let what = if kind == "rejection" {
+        "拒绝"
+    } else {
+        "冲突"
+    };
     format!(
-        "【触发词】{matched}（关键词表在这里扫到了疑似冲突）\n\
+        "【触发词】{matched}（关键词表在这里扫到了疑似{what}）\n\
          【场景】{day_label}\n\
          【两人当前关系档位】{tier}（只作背景，不要求你据此推理）\n\
          \n\
@@ -122,10 +162,11 @@ fn build_user(day_label: &str, matched: &str, round_text: &str, tier: &str) -> S
 /// 对一次「疑似冲突」做模型复核。
 ///
 /// 返回三态结论，并**无论结论如何都写一条 `evolution_judges` 记录**。
-pub async fn review_conflict(
+pub async fn review(
     pool: &SqlitePool,
     node_id: i64,
     day_label: &str,
+    kind: &str,
     matched: &str,
     round_text: &str,
     relation_tier: &str,
@@ -138,7 +179,7 @@ pub async fn review_conflict(
         }
     };
     let (verdict, why, model) =
-        match call_model(&lib, day_label, matched, round_text, relation_tier).await {
+        match call_model(&lib, kind, day_label, matched, round_text, relation_tier).await {
             Ok(r) => r,
             Err(e) => {
                 eprintln!("[judge] 模型复核失败，回退关键词判定：{e}");
@@ -149,7 +190,7 @@ pub async fn review_conflict(
                 )
             }
         };
-    let _ = record(pool, node_id, "conflict", verdict, &why, matched, &model).await;
+    let _ = record(pool, node_id, kind, verdict, &why, matched, &model).await;
     verdict
 }
 
@@ -181,6 +222,7 @@ async fn record(
 /// 调模型并解析。返回 (结论, 理由, 模型名)。
 async fn call_model(
     lib: &SqlitePool,
+    kind: &str,
     day_label: &str,
     matched: &str,
     round_text: &str,
@@ -202,8 +244,8 @@ async fn call_model(
     let body = serde_json::json!({
         "model": model,
         "messages": [
-            {"role": "system", "content": JUDGE_SYSTEM},
-            {"role": "user", "content": build_user(day_label, matched, round_text, tier)}
+            {"role": "system", "content": judge_system(kind)},
+            {"role": "user", "content": build_user(kind, day_label, matched, round_text, tier)}
         ],
         "max_tokens": 200,
         "temperature": 0.0,
@@ -296,7 +338,7 @@ mod tests {
     #[test]
     fn build_user_carries_the_three_inputs() {
         // 场景 / 档位 / 触发词 都必须进 prompt —— 少一样就会退化成"信息不足乱打标签"（E-AI-21）
-        let u = build_user("第 10 天 晚间", "推开", "（她推开他）", "相识");
+        let u = build_user("conflict", "第 10 天 晚间", "推开", "（她推开他）", "相识");
         assert!(u.contains("第 10 天 晚间"));
         assert!(u.contains("推开"));
         assert!(u.contains("相识"));

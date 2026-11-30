@@ -447,7 +447,35 @@ pub async fn analyze_evolution_in(
         events.iter().any(|e| e.event_type == "acceptance"),
         crate::memory::parse_marker(&last_ai_reply(&msgs)) == Some(crate::memory::Stance::Accepted),
     );
-    let has_rejection = events.iter().any(|e| e.event_type == "rejection");
+    let mut has_rejection = events.iter().any(|e| e.event_type == "rejection");
+    // 2026-11-30：**拒绝也走模型复核**（跟冲突共用 judge 管道）。
+    //
+    // 为什么值得：`REJECTION` 词表放宽后进了「对不起 / 我不想」这类泛词，而"拒绝"是
+    // 「表白被拒 → 强度 −15」那条分支的必要条件 —— 误判会让关系白掉一截。
+    // 判 `no` / `unclear` 就当成"没表态"，落到后面 956 行的"单次暧昧"分支。
+    //
+    // 这里不用关系档位（跟冲突不同）："是不是在回应感情"跟关系深浅无关。
+    if has_rejection && crate::evolution::judge::model_enabled().await {
+        let m = events
+            .iter()
+            .find(|e| e.event_type == "rejection")
+            .map(|e| e.matched.clone())
+            .unwrap_or_default();
+        let yes = crate::evolution::judge::review(
+            pool,
+            node_id,
+            &day_label,
+            "rejection",
+            &m,
+            &text,
+            "（未提供）",
+        )
+        .await
+            == crate::evolution::judge::Verdict::Yes;
+        if !yes {
+            has_rejection = false;
+        }
+    }
     let has_care = events.iter().any(|e| e.event_type == "care");
     let has_conflict = events.iter().any(|e| e.event_type == "conflict");
     // 2026-11-30：冲突要先过模型复核（`evolution.judge`，默认 model）。
@@ -883,10 +911,11 @@ pub async fn analyze_evolution_in(
             if conflict_ok.is_none() {
                 conflict_ok = Some(if crate::evolution::judge::model_enabled().await {
                     let tier = crate::relations::strength_band(rel.strength);
-                    crate::evolution::judge::review_conflict(
+                    crate::evolution::judge::review(
                         pool,
                         node_id,
                         &day_label,
+                        "conflict",
                         &conflict_matched,
                         &text,
                         tier,

@@ -43,7 +43,28 @@ pub(super) const ACCEPTANCE: &[&str] = &[
     "早就是了",
 ];
 
-pub(super) const REJECTION: &[&str] = &["我不喜欢你", "我们还是朋友吧", "我们还是朋友", "我拒绝你"];
+pub(super) const REJECTION: &[&str] = &[
+    // 明确的拒绝
+    "我不喜欢你",
+    "我拒绝你",
+    "我们还是朋友吧",
+    "我们还是朋友",
+    "我们做朋友吧",
+    // 2026-11-30：**扩词**。原表只有上面 5 个，而现实里的拒绝几乎都长在下面这些形态里 ——
+    // 漏掉的后果不是"少一条记忆"，而是 `evolution.rs` 里「表白被拒 → 强度 −15」那条分支
+    // 不成立，**被拒被当成"没回应"，关系一动不动**。
+    //
+    // 分工与 CONFLICT 一致：词表**宁滥勿缺**（召回优先），误判由 `rejection_is_valid`
+    // 的本地护栏 + 模型复核（`judge.rs`）拦。
+    "我们不合适",
+    "你是个好人", // 经典好人卡
+    "对不起",     // 泛词：靠「必须有表白」这个 gate + 模型兜
+    "别这样",
+    "算了吧",
+    "不可能的",
+    "现在不想",
+    "我不想",
+];
 
 pub(super) const CARE: &[&str] = &["关心", "递伞", "挡雨", "照顾", "扶住", "担心你", "心疼"];
 
@@ -188,7 +209,72 @@ pub(super) fn promise_is_valid(text: &str, matched: &str) -> bool {
         .trim_start();
     if ["如果", "要是", "假如", "除非"]
         .iter()
-        .any(|w| seg.starts_with(w))
+        .any(|w| strip_speaker(seg).starts_with(w))
+    {
+        return false;
+    }
+    true
+}
+
+/// 去掉消息拼接时的 `[用户] ` / `[AI] ` 前缀。
+///
+/// 为什么需要：`analyze_evolution_in` 把这一轮拼成 `[用户] …\n\n[AI] …` 再交给规则引擎，
+/// 于是"整句以 如果/要是 开头"这类检查会被前缀兜住、**永远不成立**
+/// —— 2026-11-30 写拒绝测试时才发现，`promise_is_valid` 的条件句检查一直是坏的。
+fn strip_speaker(seg: &str) -> &str {
+    let t = seg.trim_start();
+    if let Some(rest) = t.strip_prefix('[') {
+        if let Some(i) = rest.find(']') {
+            return rest[i + 1..].trim_start();
+        }
+    }
+    t
+}
+
+/// 拒绝候选的**本地护栏**（2026-11-30）：只杀"明确的假阳性"，边界情况交给模型。
+///
+/// 为什么需要：`REJECTION` 词表故意放宽了（「对不起」「我不想」都是泛词），
+/// 而这三类句子**零成本**就能判断不是拒绝 —— 挡掉它们就不花模型的钱。
+///
+/// 剩下的（比如"对不起"到底是道歉还是拒绝）交给 `judge::review("rejection", …)`，
+/// 因为那需要看上下文。
+pub(super) fn rejection_is_valid(text: &str, matched: &str) -> bool {
+    let Some(pos) = text.find(matched) else {
+        return false;
+    };
+    let before = &text[..pos];
+    // 命中词前 8 个字
+    let head: String = before
+        .chars()
+        .rev()
+        .take(8)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    // ① 转述 / 引用：「他说我不喜欢你」「我说过我不喜欢你」
+    if ["他说", "她说", "我说", "我说过", "你说", "听说"]
+        .iter()
+        .any(|w| head.contains(w))
+    {
+        return false;
+    }
+    // ② 否定 / 反话：「不是我不喜欢你」「别以为我不喜欢你」
+    if ["不是", "并非", "别以", "没有"]
+        .iter()
+        .any(|w| head.contains(w))
+    {
+        return false;
+    }
+    // ③ 条件句：整句以 如果/要是/假如/除非 开头
+    let seg = before
+        .rsplit(['。', '！', '？', '\n'])
+        .next()
+        .unwrap_or("")
+        .trim_start();
+    if ["如果", "要是", "假如", "除非"]
+        .iter()
+        .any(|w| strip_speaker(seg).starts_with(w))
     {
         return false;
     }
@@ -212,7 +298,7 @@ pub(super) fn extract_events(text: &str) -> Vec<Event> {
             confidence: 0.96,
         });
     }
-    if let Some(m) = contains_any(text, REJECTION) {
+    if let Some(m) = contains_any(text, REJECTION).filter(|m| rejection_is_valid(text, m)) {
         out.push(Event {
             event_type: "rejection".into(),
             matched: m,

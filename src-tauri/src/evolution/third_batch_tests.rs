@@ -91,3 +91,48 @@ fn event_labels_are_chinese() {
     assert_eq!(event_label("promise"), "承诺");
     assert_eq!(event_label("unknown_thing"), "其它事件");
 }
+
+/// **拒绝的扩词与护栏**（2026-11-30）。
+///
+/// 扩词的理由：原表只有 5 个精确句，现实里的拒绝几乎都漏 —— 漏掉的后果不是"少条记忆"，
+/// 而是「表白被拒 → 强度 −15」不成立，**关系白不动**。
+/// 护栏的理由：扩进来的「对不起 / 我不想」都是泛词，这三类必须零成本挡掉（挡掉就不花模型的钱）。
+/// **注意用带 `[用户]` 前缀的写法** —— 真实链路就是这么拼的，护栏里的条件句检查依赖它被剥掉。
+#[test]
+fn rejection_widened_but_guarded() {
+    for s in [
+        "我们不合适",
+        "你是个好人",
+        "[AI]「对不起，我不能答应。」",
+        "[AI]「我拒绝你。」",
+    ] {
+        let ev = extract_events(s);
+        assert!(
+            ev.iter().any(|e| e.event_type == "rejection"),
+            "「{s}」应进拒绝候选：{ev:?}"
+        );
+    }
+    for s in [
+        "他说我不喜欢你",
+        "不是我不喜欢你",
+        "[用户]如果你拒绝我，我就走",
+        "[用户]要是我不喜欢你，我早走了",
+    ] {
+        let ev = extract_events(s);
+        assert!(
+            !ev.iter().any(|e| e.event_type == "rejection"),
+            "「{s}」不该进候选：{ev:?}"
+        );
+    }
+}
+
+/// **条件句护栏真的生效**（2026-11-30 修）：真实链路拼的是 `[用户] …`，
+/// 以前 `starts_with("如果")` 被前缀兜住，**永远是 false** —— 这条守着它别再退化。
+#[test]
+fn conditional_guard_survives_speaker_prefix() {
+    let ev = extract_events("[用户]如果我保证能护住你，你就留下");
+    assert!(
+        !ev.iter().any(|e| e.event_type == "promise"),
+        "条件句里的「我保证」不该算承诺：{ev:?}"
+    );
+}
