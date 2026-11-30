@@ -1,6 +1,6 @@
 # UI_TREE · 界面结构与组件映射
 
-> 受众：开发者 / 设计对照 ｜ 状态：**现行** ｜ 最后同步：**2026-11-28**（3.17.0；2026-11-28 App 组合层重构：**822 → 495 行**，页面局部 state 下沉到各视图，`useStorySession` 拆成 catalog / entities / proposal / generation 四个领域 hook，守卫上限 **900 → 520**；全局样式从 App 内联 `<style>` 迁入 `src/global.css`；错误上报统一走 `src/lib/errors.ts`。其余界面规范沿用原文）
+> 受众：开发者 / 设计对照 ｜ 状态：**现行** ｜ 最后同步：**2026-11-30**（3.18.0；2026-11-28 App 组合层重构：**822 → 495 行**，页面局部 state 下沉到各视图，`useStorySession` 拆成 catalog / entities / proposal / generation 四个领域 hook，守卫上限 **900 → 520**；全局样式从 App 内联 `<style>` 迁入 `src/global.css`；错误上报统一走 `src/lib/errors.ts`。其余界面规范沿用原文）
 >
 > **本文只写代码里真的存在的东西。** 每个"在哪"都带文件名，能在编辑器里直接跳过去。
 > 计划中、占位中、已废弃的东西**一律进 §八 的「未实装 / 遗留」表**，不混在正文里假装已有。

@@ -1,6 +1,6 @@
 # ROADMAP · 织梦机 / Story-Weaver
 
-> 产品版本 **V3.17.0**（2026-11-20，**已发布**：MSI 9,658,368 / 便携 zip 8,280,343，[Release v3.17.0](https://github.com/gu-chen-xi/story-weaver/releases/tag/v3.17.0)）｜ 本文件最后同步 **2026-11-28**。3.17.0 = 首页启动台 + 大肥鱼图标集 v1（50 个手绘线性图标）+ 双池对比尾部同源 + 摘要统计口径 + 自检报告落盘；**2026-11-28 未发版变更**：App 组合层重构（822 → 495 行，守卫上限 900 → 520）+ 错误上报统一收口 + `cargo fmt` CI 门禁 + `scripts/tauri.mjs` 固定 dev 数据根为 `src-tauri/target/debug/data`
+> 产品版本 **V3.18.0**（2026-12-01，**已发布**：MSI 10,297,344 / 便携 zip 8,920,425，[Release v3.18.0](https://github.com/gu-chen-xi/story-weaver/releases/tag/v3.18.0)）｜ 本文件最后同步 **2026-12-01**。3.18.0 = 设定变更判定接模型复核（冲突 / 拒绝 / 承诺三类）+ 修云端空回、测试连接误报、无超时挂死 + 首字更快（流式按需扣留）+ 关系档位只给当前档（提示词 −7.4%）+ 配色 token 化 + App 组合层重构（822 → 495）
 >
 > **这份文件只回答两个问题**：现在有什么、还差什么。
 > 每个"有什么"都标了代码锚点，每个"差什么"都写了为什么没做。
@@ -1566,7 +1566,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 
 **验证**：`cargo test --lib` 640（617 + 23）· `npm test` 290 · `npx tsc --noEmit` 0 错 · `doclinks` 0 断链 · 自检 15/0/0。
 
-### 2026-11-23 图标集创作说明与复核脚本（**未发版**）
+### 2026-11-23 图标集创作说明与复核脚本（**已发版（3.18.0）**）
 
 - 新增 `docs/design/icon-set-AUTHORSHIP.md`：作品名 / 作者（**塘主**，AI 辅助）/创作时间线（6 个提交）/设计规则/
   **50 个图标清单**/同一性哈希（v3.17.0 blob `FC95E2…58C8`，13,595 字节）/复核命令/与参考页的关系/
@@ -1608,7 +1608,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
   按 advisory，只影响"会 fork 的 Unix 应用"，Windows 单机不受影响 —— 但能升就升，不加 ignore。
 - 无代码改动，`cargo test --lib` 仍 648（624 + 24）。
 
-### 2026-11-25 输入台「＋」上拉框重排版（**未发版**）
+### 2026-11-25 输入台「＋」上拉框重排版（**已发版（3.18.0）**）
 
 用户给了参考图（设置弹窗那种「标题 + 说明 + 右侧控件」），要求按钮后置、一行一个、分类管理。
 
@@ -1623,7 +1623,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 
 **验证**：`npm test` 308（298 + 10）· `cargo test --lib` 648（624 + 24）· `tsc` 0 错 · `build` ✓ · `doclinks` 0 断链。
 
-### 2026-11-27 依赖许可门禁（Rust + npm，**未发版**）
+### 2026-11-27 依赖许可门禁（Rust + npm，**已发版（3.18.0）**）
 
 审计结论：**当前依赖里没有 GPL/AGPL/LGPL/SSPL/CDDL/EPL/EUPL**，可以加一道门把"以后混进来"挡住。
 
@@ -1656,7 +1656,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - **贡献政策（2026-11-28）**：确定「**不接受代码 PR、只收 issue 文字建议**」；新增 `CONTRIBUTING.md`（含 BDFL 治理与"想法可自由采用"）、`TRADEMARK.md`（名称/Logo 保留，fork 改名换图标）、`docs/legal/CLA-TEMPLATE.md`（**备用，未启用**）、`.github/pull_request_template.md`（先说清不合并）；`LICENSE` / `LICENSE-CONTENT` 未改。
 
 
-### 2026-11-30 关系档位只给当前档（**未发版**）
+### 2026-11-30 关系档位只给当前档（**已发版（3.18.0）**）
 
 - **问题**：`system_prompt` 里三处图例（数据字典的强度 5 档、关系态势的 3 档、配合度的 5 档态度）把**所有档位**都列了出来，
   而模型每轮只需要演"当前那一档"。等于让它读四段用不上的描述，还要自己比对当前是哪档。
@@ -1669,7 +1669,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
   关系档位那轮 15 轮，prompt **−7.4%**，输出字数 / 台词句数 / 超长违规率全部持平；
   配合度那轮 16 轮（含一条**请求型**输入，专门测"答不答应"），prompt **−1.7%**，「该拒绝时拒绝」的比例没变。
 - **验证**：`cargo test --lib` **641** · `npm test` **313** · `tsc` 0 错 · `doclinks` 0 断链。
-### 2026-11-30 拒绝与承诺判定接模型复核（**未发版**）
+### 2026-11-30 拒绝与承诺判定接模型复核（**已发版（3.18.0）**）
 
 - **三层**：词表放宽 → 本地护栏 → 模型判决。跟冲突共用同一条管道（`judge.rs` 按 `kind` 选 system 提示词）。
 - **扩词**：原表只有 4 个精确句（「我不喜欢你」这类），现实里的拒绝几乎都漏。新增
@@ -1688,7 +1688,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
   （选错不会报错，只会静默判错 —— 这种错最难发现）。
 - **验证**：`cargo test --lib` **640**（+3）· `cargo fmt --check` 0。
 
-### 2026-11-30 云端请求收敛：URL + HTTP 客户端（**未发版**）
+### 2026-11-30 云端请求收敛：URL + HTTP 客户端（**已发版（3.18.0）**）
 
 - **URL**（`dad23f9`）：6 处手拼 `format!("{}/chat/completions", base.trim_end_matches('/'))` 收敛到
   `api::chat_completions_url()`。尾斜杠、本地端口、多级路径（`/openai/compat/v1/`）有 4 条单测锁着。
@@ -1703,7 +1703,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
   负向实测过（注入必红、还原必绿）。
 - **验证**：`cargo test --lib` **635**（+1 守卫）· `cargo fmt --check` 0。
 
-### 2026-11-30 云端请求加固：关思考 + Retry-After（**未发版**）
+### 2026-11-30 云端请求加固：关思考 + Retry-After（**已发版（3.18.0）**）
 
 - **云端主链路漏关思考**（真 bug）：`thinking: disabled` 原来只有 Ollama 那支有（`think: false`），
   云端 body 一个开关都没有 —— 思考型模型会把 token 全写进 reasoning、`content` 恒空，
@@ -1716,7 +1716,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
   最多等 60s，读不到再退回固定退避。注意：读 header 必须在 `resp.text()` **之前**，那个调用会消费 response。
 - **验证**：`cargo test --lib` 新增 2 条（`retry_after_parses_seconds_only` / `disable_thinking_defaults_true_and_can_be_turned_off`）。
 
-### 2026-11-30 配色收尾：提醒条变体 + 阴影/遮罩 token（**未发版**）
+### 2026-11-30 配色收尾：提醒条变体 + 阴影/遮罩 token（**已发版（3.18.0）**）
 
 - **原则定死**：变体**只收有第二处在用的**，不是"值像不像"。判断标准写进 `DESIGN.md §3.4 / §6`。
 - **提醒条**：红 `.4`（4 处）→ `T.dangerLineMid`、红 `.55`（4 处）→ `T.dangerLineStrong`。
@@ -1725,7 +1725,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
   主弹窗阴影 `0 30px 80px rgba(0,0,0,.6)`（11 处）→ `T.shadowModal`（**收整条**，只收颜色等于没收）。
   其余 20 种各 1~2 处保留。顺带纠正旧文档「30+ 处」→ 实测 55 处，且 `.55`/`.6` 用途不同（遮罩/阴影）。
 
-### 2026-11-30 演进事件加模型复核（**未发版**）
+### 2026-11-30 演进事件加模型复核（**已发版（3.18.0）**）
 
 - **架构换层**：关键词表**提候选** → 模型**判 `yes` / `no` / `unclear`** → 只有 `yes` 才生成提案。
   当天分三批铺开：先 `conflict`（E-AI-40 的现场），再 `rejection`、最后 `promise`；
@@ -1746,7 +1746,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - **验证**：`cargo test --lib` **633**（+4 judge 单测：JSON 宽容解析 / 非法值落 unclear / 三个输入都进 prompt）·
   前端 **312** · `cargo fmt --check` 0 · `doclinks` 0 断链。
 
-### 2026-11-29 演进误判与日摘要阈值（**未发版**）
+### 2026-11-29 演进误判与日摘要阈值（**已发版（3.18.0）**）
 
 - **冲突词表删「推开」**：节点 21 里「怕传染所以推开他」被判成「剧情出现冲突 → 强度下降」，
   冒出两条 66→56 / 51→41 的提案（用户实测）。词表因此 8 → 7 个强信号，补回归测试
@@ -1757,7 +1757,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - **清掉一处过时注释**：`generate_stream.rs` 引用了已不存在的 `timeline::PHASE_KEEP_RECENT_DAYS`；
   「最近几天不进前情提要」的正确理由在 `timeline.rs`（原文区），注释已改指那里。
 
-### 2026-11-29 生成速度：先量再调（**未发版**）
+### 2026-11-29 生成速度：先量再调（**已发版（3.18.0）**）
 
 - **加了延迟打点**：`debug_requests` 补 4 列 —— `ttft_ms`（发请求→首个正文字符，含重试等待）、`total_ms`、`cache_hit_tokens` / `cache_miss_tokens`（DeepSeek 前缀缓存命中，其它通道恒 0）。回填走既有 `UPDATE ... last_insert_rowid` 那条路，不动三处 INSERT。
 - **实测（deepseek-flash 直连，故事 5 的 10 条）**：稳定期 **TTFT 均值 1140 ms** / 总时长 2098 ms / **缓存命中 84%**；`prompt_tokens ≈ 7400`，其中 **miss 只有 ~1100**。
@@ -1766,7 +1766,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - **流式过滤改「按需扣留」**（用户定）：原来固定扣最后 8 个字 = 中文流式半句话压在缓冲里，首字体感被拖；现在只在「末尾正好是某个敏感词的真前缀」时才扣那 1~4 个字，正常文字第一个字立刻下发。词表 70 条 / 最长 5 字，真前缀集合很小，成本可忽略。检测强度不降反升（精确到前缀，不是拍脑袋留 8 个）。测试 +2 条守着（首字立刻下发 / 末尾是词首时扣住）。
 - **验证**：`tsc` 0 错 · 前端 312 项全过 · `cargo test --lib` 628 项 · `doclinks` 326 条 0 断链。
 
-### 2026-11-28 配色系统与设计规范（**未发版**）
+### 2026-11-28 配色系统与设计规范（**已发版（3.18.0）**）
 
 - **新增 `docs/dev/DESIGN.md`**（配色与视觉规范）：视觉基调（冷灰底 222° + 暖橙 25° + 琥珀副层）、五套色源清点、色板（中性 15 级 / 暖色族 / 功能色 / 语义提醒条）、三条硬规则、对比度实测、迁移对照表。文档按【现行】/【目标】两态标注 —— 不把"打算怎么设计"混进"现在是什么"。
 - **`src/theme.ts` 19 → 34 个 token**：补 `fill` / `inset` / `raise` / `lineStrong` / `accentHi` / `onAccent` / `amber` / `gold` / `info` / `infoSoft` / `teal` / `purple` / `purpleSoft` 与 6 个语义提醒条 token；新增 `GRAD_ACCENT` 常量（原来 23 处一字不差地手拼同一串渐变）。
@@ -1776,7 +1776,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - **新增守卫**：`tests/themeTokens.test.cjs`（禁手写主题里已有的色值）· `tests/storyIdGuard.test.cjs`（禁 `String(currentStory?.id)` / `currentStory!.id`）；两条都做过**负向实测**（注入必红、删除必绿）。
 - **验证**：`tsc --noEmit` 0 错 · `npm test` **320**（node:test 310 + vitest 10）· `cargo test --lib` **652**（628 + 24 ignored）· `doclinks` **329** 条链接 0 断链。
 
-### 2026-11-28 App 组合层重构 + dev 数据根修复（**未发版**）
+### 2026-11-28 App 组合层重构 + dev 数据根修复（**已发版（3.18.0）**）
 
 - **App.tsx 822 → 495 行**（守卫上限 900 → 520）：页面局部 state 下沉到 `StoryInput` / `StoryPanel` / `CharsPage` / `DirectorPanel` / `ProposalsPage`；`snapPreview` / `rollbackTo` 收进 `ProposalsPage`；`saveBranchEdit` 收进 `useStorySession`。
 - **`useStorySession` 470 → 390 行**，拆出四个领域 hook：`useStoryCatalog`（故事目录）/ `useStoryEntities`（角色、关系、世界观、回顾选择）/ `useStoryProposalSession`（提案、快照、审计、事件日志）/ `useGenerationChannels`（插件与生成通道）。
@@ -1784,7 +1784,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - `scripts/tauri.mjs` 固定 dev 数据根为 `src-tauri/target/debug/data`，避免 worktree / debug 启动时再生成一套空库；项目根 `data\` 仍供本地 exe，安装版仍用 `%APPDATA%\com.guchenxi.story-weaver`。
 - **验证**：`tsc --noEmit` 0 错 · `npm test` **314**（node:test 304 + vitest 10）· `cargo test --lib` **652**（628 + 24 ignored）· `npm run build` ✓ · `doclinks` **325** 条链接 0 断链 · `frontend_guard` **12/12** · 启动自检 **15/0/0**（常规项）。
 
-### 2026-11-28 错误收口 + Rust 格式门禁（**未发版**）
+### 2026-11-28 错误收口 + Rust 格式门禁（**已发版（3.18.0）**）
 
 - **前端统一错误入口**：新增 `src/lib/errors.ts`（`errorText` / `reportError` / `expectedError`）；
   `ToastProvider` 绑定全局 sink，hook 不再层层传 toast。T1 / T2 / T3 分层保持不变。

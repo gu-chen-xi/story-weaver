@@ -1,6 +1,6 @@
 # SPEC · 产品规格
 
-> 受众：开发者 / 验收对照 ｜ 状态：**现行** ｜ 最后同步：**2026-11-28**（3.17.0：§4.4 阶段摘要统计口径、§4.22 双池对比尾部同源；2026-11-25 输入台上拉框改为分组设置行（细节见 UI_TREE §4.4）；历史：2026-11-02 v3.13.0 新增 §4.12.5 数值影响台词（三维五档 → 台词硬上限 + 五轴优先级链，规则进 system / 数值进尾部）；§4.8 回顾改口径（点名只给那天、范围归按钮、未来天与最近三天一律挡）；§4.4 阶段摘要尊重已有覆盖 + 两容器统计；§4.10 补「她的告白」与表白卡改判；§4.20 主对话改原生 `/api/chat`（档位真生效、本地有真实 usage）；§4.9 敏感词加强；表数不变，仍 23 张 / 分支感知 16 张）
+> 受众：开发者 / 验收对照 ｜ 状态：**现行** ｜ 最后同步：**2026-11-30**（3.18.0 新增判定留痕表；3.17.0：§4.4 阶段摘要统计口径、§4.22 双池对比尾部同源；2026-11-25 输入台上拉框改为分组设置行（细节见 UI_TREE §4.4）；历史：2026-11-02 v3.13.0 新增 §4.12.5 数值影响台词（三维五档 → 台词硬上限 + 五轴优先级链，规则进 system / 数值进尾部）；§4.8 回顾改口径（点名只给那天、范围归按钮、未来天与最近三天一律挡）；§4.4 阶段摘要尊重已有覆盖 + 两容器统计；§4.10 补「她的告白」与表白卡改判；§4.20 主对话改原生 `/api/chat`（档位真生效、本地有真实 usage）；§4.9 敏感词加强；表数不变，仍 23 张 / 分支感知 16 张）
 >
 > **本文描述"软件实际怎么表现"，不是"当初打算怎么设计"。**
 > 两者冲突时，以代码为准，并回来改本文。
@@ -35,7 +35,7 @@
 
 ---
 
-## 3. 数据模型（实际 **23** 张表：`library.db` 3 张 + `story.db` 21 张；`configs` 两边各一张，按名字只算一次）
+## 3. 数据模型（实际 **24** 张表：`library.db` 3 张 + `story.db` 22 张；`configs` 两边各一张，按名字只算一次）
 
 ### 3.1 归属
 
@@ -70,6 +70,7 @@
 | `change_proposals`  | story   | id, branch_id, group_id, node_id, target_type, target_id, field, old_value, new_value, reason, evidence, confidence, status, note | 演进提案（`group_id` 供批量落地）                                                                                                                                     |
 | `event_logs`        | story   | id, node_id, event_type, payload_json, confidence, source                                                                         | 事件日志；`event_type='performance'` 存每轮表演标签（见 §4.11）                                                                                                           |
 | `audit_logs`        | story   | id, action, target, before, after, operator                                                                                       | 审计                                                                                                                                                         |
+| `evolution_judges` | story   | id, node_id, kind（conflict / rejection / promise）, verdict（yes / no / unclear）, why, matched, model, created_at —— 判定留痕，只增不改（2026-11-30）|
 | `story_summaries`   | story   | id, branch_id, day_from, day_to, source_days, content                                                                             | **阶段摘要**（多天压缩成一段）                                                                                                                                          |
 | `branches`          | story   | id(UUID), story_id, name, fork_node_id, source_branch_id, color, note                                                             | 分支（`source_branch_id` 指向父分支，支持嵌套）                                                                                                                          |
 | `debug_requests`    | story   | id, node_id, model, system_prompt, history_json, user_text, ai_reply, estimated_tokens, n_used, status, error                     | 请求记录（「生成参数」页的数据源；每次生成前写入、超 300 条自动裁剪）                                                                                                                      |

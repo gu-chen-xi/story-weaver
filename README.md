@@ -2,14 +2,14 @@
 
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Content: CC BY-NC-SA 4.0](https://img.shields.io/badge/Content-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE-CONTENT)
-[![Version](https://img.shields.io/badge/version-v3.17.0-FF7A18.svg)](#七版本与许可)
+[![Version](https://img.shields.io/badge/version-v3.18.0-FF7A18.svg)](#七版本与许可)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB.svg)](https://tauri.app/)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-1.77.2%2B-000000.svg)](https://www.rust-lang.org/)
 
 > **品牌**：窗口标题 = 织梦机 · 程序与打包名 = Story-Weaver
 > **一句话定位**：在本机运行的 Windows 桌面创作工具。不提供生成式 AI 服务，不代申请接口；模型与绘图服务由你自行配置；创作数据保存在本机，生成时会把必要上下文发送到该服务。
-> 当前版本：**v3.17.0** · [下载最新版](https://github.com/gu-chen-xi/story-weaver/releases/latest) · [文档总入口](docs/README.md)
+> 当前版本：**v3.18.0** · [下载最新版](https://github.com/gu-chen-xi/story-weaver/releases/latest) · [文档总入口](docs/README.md)
 
 <!-- 软件首页截图待补：拿到截图后放在此处。 -->
 
@@ -41,13 +41,13 @@
 
 ## 三、下载安装
 
-最新版 **v3.17.0**（2026-11-20） · [全部版本与发行说明](https://github.com/gu-chen-xi/story-weaver/releases)
+最新版 **v3.18.0**（2026-12-01） · [全部版本与发行说明](https://github.com/gu-chen-xi/story-weaver/releases)
 
 | 下载 | 适合 |
 |---|---|
-| [Story-Weaver_3.17.0_x64_en-US.msi](https://github.com/gu-chen-xi/story-weaver/releases/download/v3.17.0/Story-Weaver_3.17.0_x64_en-US.msi) | 安装到系统，开始菜单有快捷方式 |
-| [Story-Weaver-3.17.0-portable.zip](https://github.com/gu-chen-xi/story-weaver/releases/download/v3.17.0/Story-Weaver-3.17.0-portable.zip) | 免安装，解压后双击 `Story-Weaver.exe` |
-| [SHA256SUMS-3.17.0.txt](https://github.com/gu-chen-xi/story-weaver/releases/download/v3.17.0/SHA256SUMS-3.17.0.txt) | 校验下载是否完整 |
+| [Story-Weaver_3.18.0_x64_en-US.msi](https://github.com/gu-chen-xi/story-weaver/releases/download/v3.18.0/Story-Weaver_3.18.0_x64_en-US.msi) | 安装到系统，开始菜单有快捷方式 |
+| [Story-Weaver-3.18.0-portable.zip](https://github.com/gu-chen-xi/story-weaver/releases/download/v3.18.0/Story-Weaver-3.18.0-portable.zip) | 免安装，解压后双击 `Story-Weaver.exe` |
+| [SHA256SUMS-3.18.0.txt](https://github.com/gu-chen-xi/story-weaver/releases/download/v3.18.0/SHA256SUMS-3.18.0.txt) | 校验下载是否完整 |
 
 系统要求：Windows 10 1803+ / Windows 11，需 WebView2 运行时；需要联网访问你配置的大模型 API。
 
@@ -202,6 +202,7 @@ $env:DREAMWEAVER_DATA_DIR = "D:\织梦机数据"
 
 | 版本 | 日期 | 一句话 |
 |---|---|---|
+| **V3.18.0** | 2026-12-01 | 设定变更判定接模型复核（冲突/拒绝/承诺）· 修云端空回、测试连接误报、无超时挂死 · 首字更快 · 提示词省 7.4% |
 | **V3.17.0** | 2026-11-20 | 首页启动台 + 大肥鱼图标集 v1（50 个手绘线性图标）+ 双池对比尾部同源 |
 | **V3.16.0** | 2026-11-14 | 对话模式加入角色视角 + 视角按配对计算 + 双池对比工具 |
 | **V3.15.0** | 2026-11-09 | 立绘改走 portrait:// 协议 + 插件命令白名单 + 日结抽取新实体 |
