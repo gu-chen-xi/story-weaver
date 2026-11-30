@@ -135,7 +135,7 @@ pub fn registry() -> Vec<GeneratorDescriptor> {
             needs_api_key: true,
             supports: all.clone(),
             implemented: true,
-            note: "由你填 请求地址 / 请求体模板 / 响应字段路径；占位符 {{prompt}} {{negative}} {{width}} {{height}} {{batch}} {{seed}} {{steps}} {{cfg}} {{model}} {{api_key}}".into(),
+            note: "由你填 请求地址 / 请求体模板 / 响应字段路径；占位符 {{prompt}} {{negative}} {{negative_prompt}} {{width}} {{height}} {{batch}} {{seed}} {{steps}} {{cfg}} {{model}} {{api_key}}".into(),
         },
     ]
 }
