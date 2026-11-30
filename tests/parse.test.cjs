@@ -112,6 +112,18 @@ test("splitPromptSections：第一段就是【】时没有「基础指令」段"
   assert.deepEqual(out.map((s) => s.name), ["角色"]);
 });
 
+test("splitPromptSections：段正文里引用别的【段标】不算新段（2026-11-30）", () => {
+  // 真实形态：【已知与未知】的结尾就是这句，按任意位置切会切出一个假「导演指令」段
+  const text =
+    "【已知与未知】…有名有姓的人和已确立的事不许编。除非本轮【导演指令】明确要求，以导演指令为准。\n\n【配合度】关系强度决定";
+  const out = splitPromptSections(text);
+  assert.deepEqual(out.map((s) => s.name), ["已知与未知", "配合度"]);
+  assert.ok(
+    out[0].text.includes("【导演指令】"),
+    "那句正文应当留在上一段里，不该自成一段：" + out[0].text
+  );
+});
+
 // ─────────────────────────── sectionColor / normRelState ───────────────────────────
 
 test("sectionColor：认识的段名给对应颜色，不认识的给默认色", () => {

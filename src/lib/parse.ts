@@ -136,7 +136,11 @@ export function parseDebugHistory(json: string): DebugMessage[] {
 
 export function splitPromptSections(text: string): PromptSection[] {
   if (!text) return [];
-  const re = /【([^】]{1,20})】/g;
+  // 2026-11-30：**只认行首**的【段名】。
+  // 段正文里会引用别的段标 —— 例如【已知与未知】结尾那句
+  // "除非本轮【导演指令】明确要求，以导演为准"。按任意位置切的话，
+  // 这句话会被切成一个假的「导演指令」段（界面上看着像导演指令泄漏了）。
+  const re = /^【([^】]{1,20})】/gm;
   const hits: { name: string; idx: number }[] = [];
   let m = re.exec(text);
   while (m) {

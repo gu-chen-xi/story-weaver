@@ -45,13 +45,14 @@ type JudgeRow = {
 
 
 /// 把一段文本里的 【…】 段标出来（协议段/日期头都长这样），用来在快照里一眼找到分段。
+/// **只认行首**的段标 —— 正文里引用别的段名（如"除非本轮【导演指令】明确要求…"）不该被着色。
 function RichText({ text }: { text: string }) {
   if (!text) return <span style={{ color: T.text3 }}>（空）</span>;
-  const parts = text.split(/(【[^】]*】)/g);
+  const parts = text.split(/((?:^|\n)【[^】]*】)/g);
   return (
     <>
       {parts.map((p, i) =>
-        /^【.*】$/.test(p) ? (
+        /^\n?【.*】$/.test(p) ? (
           <span key={i} style={{ color: T.accent, fontWeight: 700 }}>{p}</span>
         ) : (
           <span key={i}>{p}</span>
