@@ -196,12 +196,22 @@ fn single_direction_is_not_split() {
 #[test]
 fn coop_legend_is_generated_from_bands() {
     let s = coop_legend();
-    for (name, lo, hi, _d, _a, coop) in STRENGTH_BANDS.iter() {
-        assert!(
-            s.contains(&format!("{}-{} {}", lo, hi, name)),
-            "配合度段缺少档位 {lo}-{hi} {name}：{s}"
+    // 2026-11-30：5 档不再进静态段（当前档的态度在尾部给），
+    // 但每个档位的配合说明**必须还在常量里**，且能按档位名取到 —— 这条守住"再有人手写一份"。
+    for (name, _lo, _hi, _d, _a, coop) in STRENGTH_BANDS.iter() {
+        assert_eq!(
+            super::strength_coop(name),
+            *coop,
+            "strength_coop 取不到 {name} 的配合说明（常量被改了？）"
         );
-        assert!(s.contains(coop), "配合度段缺少 {name} 的配合说明：{s}");
+    }
+    // 静态段只留硬规则：不许再列「区间 + 档位名」那种全表形式（那会跟尾部的当前档重复）。
+    // 注意：硬规则里**可以**引用单个档位名（例如「关系在『疏离』档且对方提出亲密接触」），那是必要的。
+    for (name, lo, hi, _d, _a, _c) in STRENGTH_BANDS.iter() {
+        assert!(
+            !s.contains(&format!("{lo}-{hi} {name}")),
+            "配合度段不该再列档位区间「{lo}-{hi} {name}」，当前档在尾部给：{s}"
+        );
     }
     for wrong in ["客气", "熟识"] {
         assert!(

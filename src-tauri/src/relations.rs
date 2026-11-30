@@ -318,15 +318,16 @@ pub fn footing_rule() -> String {
 ///   ② 硬触发清单：满足任一条件必须明确拒绝，不得口头敷衍就放行；
 ///   ③ 拒绝后就停住 —— 不加缓和句、不加「但是」、不加半推半就的动作。
 pub fn coop_legend() -> String {
-    let mut s =
-        String::from("【配合度】关系强度决定「愿不愿意配合」。这是**默认方向**，不是可选倾向：");
-    for (name, lo, hi, _desc, _act, coop) in STRENGTH_BANDS.iter() {
-        s.push_str(&format!("\n- {}-{} {}：{}", lo, hi, name, coop));
-    }
+    // 2026-11-30：**不再列 5 档**（和强度/态势图例同一个道理）。
+    // 当前档配合态度的实际取值在尾部（`rel_value_line` 已经带上「配合：…」）。
+    // 这里只留"默认方向"这个总则 + 拒绝硬规则 —— 那几条是跨档通用的。
+    let mut s = String::from(
+        "【配合度】关系强度决定「愿不愿意配合」。这是**默认方向**，不是可选倾向 —— 低档**默认拒绝**，越往上才越谈得上配合（**当前档的态度见文末「数值与当下」**）：",
+    );
     s.push_str(
         "\n出现以下任一情况，必须**明确拒绝**，不得只做口头敷衍就放行：\
          \n- 上一轮出现过肢体伤害、且没有得到解释或道歉；\
-         \n- 强度 < 20 且对方提出亲密接触；\
+         \n- 关系在「疏离」档且对方提出亲密接触；\
          \n- 台词与身体动作冲突时，以「拒绝」为准（嘴上说「不许」，身体不能先让开）。\
          \n拒绝之后就停住：不加缓和句、不加「但是」、不加半推半就的动作（让开半步、手松开、低声补软话）。\
          \n拒绝以站位和身体为准：门不开、人不动、手不放下。\
@@ -337,6 +338,16 @@ pub fn coop_legend() -> String {
          \n不得只靠「不情愿」四个字交差，也不许用心理独白把前面的抗拒抹掉。",
     );
     s
+}
+
+/// 强度档位名 → 当前配合态度（取 `STRENGTH_BANDS` 的 coop 一栏；只在尾部用）。
+pub fn strength_coop(name: &str) -> &'static str {
+    for (n, _lo, _hi, _desc, _act, coop) in STRENGTH_BANDS.iter() {
+        if n == &name {
+            return coop;
+        }
+    }
+    ""
 }
 
 /// 关系强度图例（注入【数据字典】）。
@@ -378,14 +389,16 @@ pub fn rel_value_line(from: &str, to: &str, strength: i64, state: &str) -> Strin
     let st = state.trim();
     // 表演描述本身以「。」结尾，拼进句子时要去掉，否则会出现「。；」这种怪标点
     let perf = strength_performance(band).trim_end_matches('。');
+    let coop = strength_coop(band).trim_end_matches('。');
     format!(
-        "- {} → {}：关系「{}」——{}；态势「{}」——{}",
+        "- {} → {}：关系「{}」——{}；态势「{}」——{}；配合：{}",
         from,
         to,
         band,
         perf,
         st,
-        state_performance(st)
+        state_performance(st),
+        coop
     )
 }
 
