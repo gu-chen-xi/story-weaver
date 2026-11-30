@@ -509,7 +509,7 @@ pub async fn check_board_ai(
     body["thinking"] = serde_json::json!({"type": "disabled"});
 
     let url = crate::api::chat_completions_url(&base_url);
-    let resp = reqwest::Client::new()
+    let resp = crate::api::http_client()
         .post(&url)
         .bearer_auth(&api_key)
         .json(&body)

@@ -176,7 +176,7 @@ pub async fn probe(
         // SD WebUI：GET /sdapi/v1/options 是最轻的只读探测
         "local_sdwebui" => {
             let url = format!("{}/sdapi/v1/options", base_url.trim_end_matches('/'));
-            match reqwest::Client::new()
+            match crate::api::http_client()
                 .get(&url)
                 .timeout(std::time::Duration::from_secs(8))
                 .send()
@@ -409,7 +409,7 @@ async fn generate_sdwebui(base_url: &str, req: &GenRequest) -> Result<GenResult,
     }
 
     let url = format!("{}/sdapi/v1/txt2img", base_url.trim_end_matches('/'));
-    let resp = reqwest::Client::new()
+    let resp = crate::api::http_client()
         .post(&url)
         .timeout(std::time::Duration::from_secs(300))
         .json(&body)

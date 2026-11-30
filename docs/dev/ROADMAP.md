@@ -1653,6 +1653,21 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - **贡献政策（2026-11-28）**：确定「**不接受代码 PR、只收 issue 文字建议**」；新增 `CONTRIBUTING.md`（含 BDFL 治理与"想法可自由采用"）、`TRADEMARK.md`（名称/Logo 保留，fork 改名换图标）、`docs/legal/CLA-TEMPLATE.md`（**备用，未启用**）、`.github/pull_request_template.md`（先说清不合并）；`LICENSE` / `LICENSE-CONTENT` 未改。
 
 
+### 2026-11-30 云端请求收敛：URL + HTTP 客户端（**未发版**）
+
+- **URL**（`dad23f9`）：6 处手拼 `format!("{}/chat/completions", base.trim_end_matches('/'))` 收敛到
+  `api::chat_completions_url()`。尾斜杠、本地端口、多级路径（`/openai/compat/v1/`）有 4 条单测锁着。
+  好处不是"整洁"，而是**将来接第二个协议时只改一处**（协议分叉的入口是这里 + `StreamProtocol`）。
+- **客户端**：新增 `api::http_client()`（15s 连接 + 60s 总超时**兜底**），12 处 `reqwest::Client::new()` 全替换。
+  要更长/更短的继续在 `RequestBuilder` 上叠 `.timeout()` —— 请求级覆盖客户端级，出图那几处 180s 的精度不变。
+- **顺带挖出的洞**：`generate_stream.rs` 两处测试注释写着「守卫禁止 `Client::new()`（防无超时客户端回潮）」，
+  但**那条守卫从来没存在过**。11 处照用，其中 **6 处连请求级 timeout 都没有**
+  （`test_connection` / 求原谅 / 演进判定 / AI 校对 / 日摘要 / smoke 测试）——
+  reqwest 默认无超时，上游半开时这些调用会**永久挂住**：界面只转圈，日志一个字没有。
+- **真守卫**：`http_guard.rs` 扫 `src/**/*.rs`，非注释行出现 `Client::new()` 就红。
+  负向实测过（注入必红、还原必绿）。
+- **验证**：`cargo test --lib` **635**（+1 守卫）· `cargo fmt --check` 0。
+
 ### 2026-11-30 演进事件加模型复核（**未发版**）
 
 - **架构换层**：关键词表**提候选** → 模型**判 `yes` / `no` / `unclear`** → 只有 `yes` 才生成提案。

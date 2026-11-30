@@ -163,7 +163,7 @@ async fn real_deepseek_stream_smoke() {
         .unwrap_or_else(|_| "https://api.deepseek.com/v1".to_string());
     let model =
         std::env::var("DREAMWEAVER_SMOKE_MODEL").unwrap_or_else(|_| "deepseek-chat".to_string());
-    let client = reqwest::Client::new();
+    let client = crate::api::http_client();
     let resp = client
         .post(crate::api::chat_completions_url(&base))
         .bearer_auth(key)

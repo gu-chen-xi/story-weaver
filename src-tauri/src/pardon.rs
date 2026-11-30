@@ -466,7 +466,7 @@ async fn call_model(lib_pool: &SqlitePool, system: &str, user: &str) -> Result<S
         "thinking": {"type": "disabled"}
     });
     let url = crate::api::chat_completions_url(&base_url);
-    let resp = reqwest::Client::new()
+    let resp = crate::api::http_client()
         .post(&url)
         .bearer_auth(&api_key)
         .json(&body)

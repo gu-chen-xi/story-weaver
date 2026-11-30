@@ -498,7 +498,7 @@ async fn send_json(
     cfg: &CloudConfig,
     body: &serde_json::Value,
 ) -> Result<serde_json::Value, String> {
-    let mut rb = reqwest::Client::new()
+    let mut rb = crate::api::http_client()
         .post(url)
         .timeout(std::time::Duration::from_secs(180))
         .json(body);
@@ -640,7 +640,7 @@ fn classify_download_url(raw: &str, cfg: &CloudConfig) -> Result<DownloadTrust, 
 /// F-02 改成**流式限长** —— 不再先把整个响应读进内存才检查大小。
 async fn download(url: &str, cfg: &CloudConfig) -> Result<Vec<u8>, String> {
     let trust = classify_download_url(url, cfg)?;
-    let mut rb = reqwest::Client::new()
+    let mut rb = crate::api::http_client()
         .get(url)
         .timeout(std::time::Duration::from_secs(120));
     if matches!(
@@ -703,7 +703,7 @@ pub async fn probe_openai(cfg: &CloudConfig) -> String {
     }
     // 先试 GET /models（最省额度；不是所有服务都实现）
     let url = format!("{}/models", cfg.base_url.trim_end_matches('/'));
-    let mut rb = reqwest::Client::new()
+    let mut rb = crate::api::http_client()
         .get(&url)
         .timeout(std::time::Duration::from_secs(10));
     for (k, v) in headers(cfg) {

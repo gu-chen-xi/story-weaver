@@ -22,7 +22,10 @@ mod gen_cancel;
 mod generate_stream;
 mod generator;
 mod generator_cloud;
+// 2026-11-30：HTTP 客户端守卫 —— 只做测试，所以 cfg(test)
 mod generator_ingest;
+#[cfg(test)]
+mod http_guard;
 mod image_stamp;
 mod keychain;
 mod keys;

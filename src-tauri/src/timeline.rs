@@ -68,7 +68,7 @@ pub(crate) async fn call_summary_model(
             // 摘要不需要思考：显式关掉，省 token 也避免思考挤掉正文
             body["thinking"] = serde_json::json!({"type": "disabled"});
         }
-        let resp = reqwest::Client::new()
+        let resp = crate::api::http_client()
             .post(&url)
             .bearer_auth(&api_key)
             .json(&body)
