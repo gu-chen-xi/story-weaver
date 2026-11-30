@@ -23,7 +23,7 @@ export function InsertEventModal(props: InsertEventModalProps) {
   const { gapPrompt, setGapPrompt, dayNodesSorted, insertEventAtDay, timeGaps } = props;
   const gaps = timeGaps();
     return (
-      <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60 }} onClick={() => setGapPrompt(null)}>
+      <div style={{ position: "fixed", inset: 0, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60 }} onClick={() => setGapPrompt(null)}>
         <div onClick={(e) => e.stopPropagation()} style={{ width: 420, background: T.panel, border: `1px solid ${T.line}`, borderRadius: 14, padding: "18px 20px" }}>
           <div style={{ fontSize: 14, fontWeight: 650, marginBottom: 4 }}><Icon name="hourglass" size={14} /> 在这段里插入事件</div>
           <div style={{ fontSize: 11.5, color: T.text3, marginBottom: 12, lineHeight: 1.7 }}>

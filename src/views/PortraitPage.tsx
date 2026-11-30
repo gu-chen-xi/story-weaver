@@ -293,7 +293,7 @@ export function PortraitPage(props: PortraitPageProps) {
         const fmtBtn = { display: "inline-flex", alignItems: "center", gap: 6, height: 32, padding: "0 14px", borderRadius: 8, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${T.line}`, background: T.fill, color: T.text2 };
         const bindModalJSX = pBindOpen && (
               <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,.66)", zIndex: 121, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setPBindOpen(false)}>
-                <div style={{ width: 430, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: "0 30px 80px rgba(0,0,0,.6)" }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ width: 430, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: T.shadowModal }} onClick={(e) => e.stopPropagation()}>
                   <div style={{ fontSize: 15, fontWeight: 650, marginBottom: 4 }}><Icon name="target" size={15} /> 绑定角色</div>
                   <div style={{ fontSize: 11.5, color: T.text3, marginBottom: 14 }}>将素材绑定到故事列表中的某个角色，方便后续按角色调用立绘。</div>
                   <div style={{ display: "grid", gridTemplateColumns: "72px 1fr", gap: "8px 12px", alignItems: "center" }}>
@@ -326,7 +326,7 @@ export function PortraitPage(props: PortraitPageProps) {
           const pick = (t: string) => setPExprVal(t);
           return (
             <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,.66)", zIndex: 125, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setPExprOpen(false)}>
-              <div style={{ width: 460, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: "0 30px 80px rgba(0,0,0,.6)" }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ width: 460, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: T.shadowModal }} onClick={(e) => e.stopPropagation()}>
                 <div style={{ fontSize: 15, fontWeight: 650, marginBottom: 4 }}><Icon name="tag" size={15} /> 表情标签</div>
                 <div style={{ fontSize: 11.5, color: T.text3, marginBottom: 14, lineHeight: 1.7 }}>
                   一个立绘一个表情名，监视器的表情差分就用它当角标。<br />
@@ -367,7 +367,7 @@ export function PortraitPage(props: PortraitPageProps) {
         })();
         const pGenEditJSX = pGenEditOpen && (
               <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,.66)", zIndex: 125, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setPGenEditOpen(false)}>
-                <div style={{ width: 500, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: "0 30px 80px rgba(0,0,0,.6)" }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ width: 500, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: T.shadowModal }} onClick={(e) => e.stopPropagation()}>
                   <div style={{ fontSize: 15, fontWeight: 650, marginBottom: 4 }}><Icon name="sliders" size={15} /> 编辑生成参数</div>
                   <div style={{ fontSize: 11.5, color: T.text3, marginBottom: 14 }}>记录该立绘生成时的配方：提示词与关键参数（导入素材可手动填写，AI 生图后自动写入）。</div>
                   <div style={{ fontSize: 11, color: T.text3, marginBottom: 4 }}>提示词（正向描述）</div>
@@ -390,7 +390,7 @@ export function PortraitPage(props: PortraitPageProps) {
             );
         const pModalJSX = pModal && (
               <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,.66)", zIndex: 120, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setPModal(null)}>
-                <div style={{ width: 430, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: "0 30px 80px rgba(0,0,0,.6)" }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ width: 430, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: T.shadowModal }} onClick={(e) => e.stopPropagation()}>
                   <div style={{ fontSize: 15, fontWeight: 650, marginBottom: 4 }}>{pModal === "import" ? <><Icon name="upload" size={15} /> 导入立绘素材</> : "＋ 新建立绘素材"}</div>
                   <div style={{ fontSize: 11.5, color: T.text3, marginBottom: 14 }}>{pModal === "import" ? `已选择：${pDraft.srcPath.split(/[\/]/).pop()}` : "创建一条素材记录（无图占位，稍后可导入图片）"}</div>
                   <div style={{ display: "grid", gridTemplateColumns: "72px 1fr", gap: "8px 12px", alignItems: "center" }}>
@@ -454,7 +454,7 @@ export function PortraitPage(props: PortraitPageProps) {
                       {(() => {
                         const ext = (m.path ?? "").split(".").pop() ?? "";
                         return ext && ext.length <= 4
-                          ? <span style={{ fontSize: 9.5, padding: "1px 6px", borderRadius: 5, background: "rgba(0,0,0,.55)", color: "#dfe3ec" }}>{ext.toUpperCase()}</span>
+                          ? <span style={{ fontSize: 9.5, padding: "1px 6px", borderRadius: 5, background: T.scrim, color: "#dfe3ec" }}>{ext.toUpperCase()}</span>
                           : null;
                       })()}
                     </div>
@@ -501,16 +501,16 @@ export function PortraitPage(props: PortraitPageProps) {
                     {m.path && (
                       <div style={{ position: "absolute", right: 10, bottom: 10, display: "flex", gap: 6, alignItems: "center", zIndex: 2 }}>
                         {zoom > 1 && (
-                          <span style={{ fontSize: 9.5, padding: "2px 6px", borderRadius: 5, background: "rgba(0,0,0,.55)", color: "#dfe3ec" }}>
+                          <span style={{ fontSize: 9.5, padding: "2px 6px", borderRadius: 5, background: T.scrim, color: "#dfe3ec" }}>
                             {Math.round(zoom * 100)}%
                           </span>
                         )}
                         <span onClick={() => setZoom((z) => clampZoom(z - 0.25))} title="缩小"
-                          style={{ width: 28, height: 28, borderRadius: 7, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center", cursor: zoom <= 1 ? "not-allowed" : "pointer", fontSize: 12, color: "#fff", opacity: zoom <= 1 ? .4 : 1 }}>🔍-</span>
+                          style={{ width: 28, height: 28, borderRadius: 7, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", cursor: zoom <= 1 ? "not-allowed" : "pointer", fontSize: 12, color: "#fff", opacity: zoom <= 1 ? .4 : 1 }}>🔍-</span>
                         <span onClick={() => setZoom((z) => clampZoom(z + 0.25))} title="放大"
-                          style={{ width: 28, height: 28, borderRadius: 7, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center", cursor: zoom >= 4 ? "not-allowed" : "pointer", fontSize: 12, color: "#fff", opacity: zoom >= 4 ? .4 : 1 }}>🔍+</span>
+                          style={{ width: 28, height: 28, borderRadius: 7, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", cursor: zoom >= 4 ? "not-allowed" : "pointer", fontSize: 12, color: "#fff", opacity: zoom >= 4 ? .4 : 1 }}>🔍+</span>
                         <span onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }} title="还原：缩放回 100%、位置回中"
-                          style={{ height: 28, padding: "0 8px", borderRadius: 7, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center", cursor: zoom === 1 && offset.x === 0 && offset.y === 0 ? "not-allowed" : "pointer", fontSize: 10.5, color: "#fff", opacity: zoom === 1 && offset.x === 0 && offset.y === 0 ? .4 : 1 }}>1:1</span>
+                          style={{ height: 28, padding: "0 8px", borderRadius: 7, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", cursor: zoom === 1 && offset.x === 0 && offset.y === 0 ? "not-allowed" : "pointer", fontSize: 10.5, color: "#fff", opacity: zoom === 1 && offset.x === 0 && offset.y === 0 ? .4 : 1 }}>1:1</span>
                       </div>
                     )}
                   </div>
@@ -712,7 +712,7 @@ export function PortraitPage(props: PortraitPageProps) {
                           <div key={m.id} onClick={() => setPDetail(m.id)} style={{ border: `1px solid ${T.line}`, borderRadius: 12, background: "#1e222a", overflow: "hidden", cursor: "pointer" }}>
                             <div style={{ height: h, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", background: PORTRAIT_GRADS[m.g] }}>
                               {m.path ? <img src={portraitSrc(m.path)} alt={m.name} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <span style={{ fontSize: 34, color: "rgba(255,255,255,.72)" }}>🧑</span>}
-                              <span style={{ position: "absolute", top: 7, left: 7, fontSize: 9.5, padding: "1px 6px", borderRadius: 5, background: "rgba(0,0,0,.55)", color: "#dfe3ec" }}>{rt}</span>
+                              <span style={{ position: "absolute", top: 7, left: 7, fontSize: 9.5, padding: "1px 6px", borderRadius: 5, background: T.scrim, color: "#dfe3ec" }}>{rt}</span>
                             </div>
                             <div style={{ padding: "8px 9px", fontSize: 11.5, fontWeight: 600 }}>{m.bound_character || m.name}<span style={{ display: "block", fontSize: 10, color: T.text3, fontWeight: 400, marginTop: 2 }}>
                             {[expressionTagOf(m), m.ratio].filter(Boolean).join(" · ")}
@@ -799,7 +799,7 @@ export function PortraitPage(props: PortraitPageProps) {
             {/* 加入分组弹窗（2026-10-25：语义从"移动"改成"加入"—— 一个素材可以同时属于多个组） */}
             {pGroupOpen && (
               <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,.66)", zIndex: 122, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setPGroupOpen(false)}>
-                <div style={{ width: 430, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: "0 30px 80px rgba(0,0,0,.6)" }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ width: 430, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: T.shadowModal }} onClick={(e) => e.stopPropagation()}>
                   <div style={{ fontSize: 15, fontWeight: 650, marginBottom: 4 }}><Icon name="folder" size={15} /> 加入分组</div>
                   <div style={{ fontSize: 11.5, color: T.text3, marginBottom: 14 }}>
                     把已选的 {selSet.size} 项「加入」分组 —— 可多属：原来的分组与角色组都保留，只是多挂一个组。
@@ -821,7 +821,7 @@ export function PortraitPage(props: PortraitPageProps) {
             {/* 批量打标签弹窗 */}
             {pTagOpen && (
               <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,.66)", zIndex: 123, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setPTagOpen(false)}>
-                <div style={{ width: 430, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: "0 30px 80px rgba(0,0,0,.6)" }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ width: 430, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: T.shadowModal }} onClick={(e) => e.stopPropagation()}>
                   <div style={{ fontSize: 15, fontWeight: 650, marginBottom: 4 }}><Icon name="tag" size={15} /> 批量打标签</div>
                   <div style={{ fontSize: 11.5, color: T.text3, marginBottom: 14 }}>为已选 {selSet.size} 项素材追加标签（已有标签保留）。</div>
                   <input value={pTagInput} onChange={(e) => setPTagInput(e.target.value)} placeholder="逗号分隔，如 全身,冷色调" style={{ width: "100%", padding: "7px 10px", boxSizing: "border-box" }} />
@@ -836,7 +836,7 @@ export function PortraitPage(props: PortraitPageProps) {
             {/* 批量删除确认弹窗 */}
             {pDelOpen && (
               <div style={{ position: "fixed", inset: 0, background: "rgba(8,10,14,.66)", zIndex: 124, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setPDelOpen(false)}>
-                <div style={{ width: 430, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: "0 30px 80px rgba(0,0,0,.6)" }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ width: 430, maxWidth: "92vw", border: `1px solid ${T.lineStrong}`, borderRadius: 14, background: T.panel, padding: 20, boxShadow: T.shadowModal }} onClick={(e) => e.stopPropagation()}>
                   <div style={{ fontSize: 15, fontWeight: 650, marginBottom: 4 }}>🗑 删除素材</div>
                   <div style={{ fontSize: 11.5, color: T.text3, marginBottom: 14 }}>将永久删除已选 {selSet.size} 项素材及其图片文件，此操作不可恢复。</div>
                   <div style={{ display: "flex", gap: 10, marginTop: 16, justifyContent: "flex-end" }}>

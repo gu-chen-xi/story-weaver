@@ -35,7 +35,7 @@ export type RecallPickerModalProps = {
 export function RecallPickerModal({ days, picked, onToggle, onBlocked, onClose }: RecallPickerModalProps) {
   return (
     <div onClick={onClose}
-      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center",
+      style={{ position: "fixed", inset: 0, background: T.scrim, display: "flex", alignItems: "center",
         justifyContent: "center", zIndex: 80 }}>
       <div onClick={(e) => e.stopPropagation()}
         style={{ width: 560, maxHeight: "72vh", display: "flex", flexDirection: "column", border: `1px solid ${T.line}`,

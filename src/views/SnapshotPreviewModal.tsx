@@ -18,7 +18,7 @@ export type SnapshotPreviewModalProps = {
 export function SnapshotPreviewModal({ preview, onClose, onConfirm }: SnapshotPreviewModalProps) {
   return (
       <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.66)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 900, padding: 20 }}>
-        <div style={{ width: 720, maxWidth: "100%", maxHeight: "86vh", overflowY: "auto", background: T.win, border: `1px solid ${T.line}`, borderRadius: 12, padding: "16px 20px", boxShadow: "0 30px 80px rgba(0,0,0,.6)" }}>
+        <div style={{ width: 720, maxWidth: "100%", maxHeight: "86vh", overflowY: "auto", background: T.win, border: `1px solid ${T.line}`, borderRadius: 12, padding: "16px 20px", boxShadow: T.shadowModal }}>
           <div style={{ fontSize: 15, fontWeight: 650, marginBottom: 4 }}>
             ⚠ 回滚到设定版本 V{preview.version} —— 先看清会发生什么
           </div>

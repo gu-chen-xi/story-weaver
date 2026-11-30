@@ -658,7 +658,7 @@ export function StoryInput(props: StoryInputProps) {
 
                 {/* 赦免请求弹窗（2026-10-27）：确认 + 可补一句话；请求不进剧情历史 */}
                 {pardonFor !== null && (
-                  <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60 }}>
+                  <div style={{ position: "fixed", inset: 0, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60 }}>
                     <div style={{ width: 420, background: T.panel2, border: `1px solid ${T.line}`, borderRadius: 12, padding: 16, boxShadow: "0 18px 50px rgba(0,0,0,.5)" }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: T.text1, marginBottom: 6 }}>是否发送请求赦免？</div>
                       <div style={{ fontSize: 11.5, color: T.text3, lineHeight: 1.7, marginBottom: 8 }}>

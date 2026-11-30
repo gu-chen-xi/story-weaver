@@ -78,7 +78,7 @@ export function CheckReportModal(props: CheckReportModalProps) {
       };
       const cut = (s: string, n = 90) => s.length > n ? s.slice(0, n) + "…" : s;
       return (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 61 }}
+        <div style={{ position: "fixed", inset: 0, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 61 }}
           onClick={() => { if (noIssue) setCheckBoard(null); }}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: noIssue ? 360 : 720, maxWidth: "92vw", maxHeight: "86vh", overflowY: "auto", background: T.panel, border: `1px solid ${T.line}`, borderRadius: 14, padding: "18px 20px" }}>
             <div style={{ fontSize: 14, fontWeight: 650, marginBottom: 4 }}>

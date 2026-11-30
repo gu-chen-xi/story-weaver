@@ -26,7 +26,7 @@ export function CreateBranchDialog({ value, onChange, onCreate, onCancel, timeli
   if (!value.open) return null;
   return (
       <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.64)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 950, padding: 20 }}>
-        <div style={{ width: 460, maxWidth: "100%", background: T.win, border: `1px solid ${T.line}`, borderRadius: 12, padding: "16px 20px", boxShadow: "0 30px 80px rgba(0,0,0,.6)" }}>
+        <div style={{ width: 460, maxWidth: "100%", background: T.win, border: `1px solid ${T.line}`, borderRadius: 12, padding: "16px 20px", boxShadow: T.shadowModal }}>
           <div style={{ fontSize: 15, fontWeight: 650, marginBottom: 12 }}>新建故事分支</div>
 
           <div style={{ fontSize: 12, color: T.text3, marginBottom: 4 }}>分支名称</div>
@@ -88,7 +88,7 @@ export function BranchEditDialog({ edit, onChange, onSave, onCancel }: BranchEdi
   if (!edit) return null;
   return (
       <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.64)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 950, padding: 20 }}>
-        <div style={{ width: 460, maxWidth: "100%", background: T.win, border: `1px solid ${T.line}`, borderRadius: 12, padding: "16px 20px", boxShadow: "0 30px 80px rgba(0,0,0,.6)" }}>
+        <div style={{ width: 460, maxWidth: "100%", background: T.win, border: `1px solid ${T.line}`, borderRadius: 12, padding: "16px 20px", boxShadow: T.shadowModal }}>
           <div style={{ fontSize: 15, fontWeight: 650, marginBottom: 12 }}>分支改名 / 备注</div>
 
           <div style={{ fontSize: 12, color: T.text3, marginBottom: 4 }}>分支名称</div>

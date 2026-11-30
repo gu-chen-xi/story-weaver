@@ -24,7 +24,7 @@ export function ComplianceModal({ open, agreed, onAgree, onConfirm }: Compliance
   if (!open) return null;
   return (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.72)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20 }}>
-          <div style={{ width: 640, maxWidth: "100%", maxHeight: "86vh", overflowY: "auto", background: T.win, border: `1px solid ${T.line}`, borderRadius: 12, padding: "18px 20px", boxShadow: "0 30px 80px rgba(0,0,0,.6)" }}>
+          <div style={{ width: 640, maxWidth: "100%", maxHeight: "86vh", overflowY: "auto", background: T.win, border: `1px solid ${T.line}`, borderRadius: 12, padding: "18px 20px", boxShadow: T.shadowModal }}>
             <div style={{ fontSize: 16, fontWeight: 650, marginBottom: 4 }}><Icon name="scale" size={15} /> 使用前必读</div>
             <div style={{ fontSize: 11, color: T.text3, marginBottom: 12 }}>
               首次使用请确认以下内容。本弹窗需勾选后才能继续（确认一次即可，之后不再出现）。
