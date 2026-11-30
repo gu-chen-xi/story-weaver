@@ -52,6 +52,9 @@ export function SettingsModal({ initial, onClose, onOpenData, onApplied, onMsg }
   const [maxTokensInput, setMaxTokensInput] = useState("4000");
   const [nRecentInput, setNRecentInput] = useState(initial.nRecent);
   const [autoAnalyze, setAutoAnalyze] = useState(initial.autoAnalyze);
+  // 2026-11-30：是否向云端发 `thinking: {"type":"disabled"}`（默认 true）。
+  // 为什么要有这个开关：`thinking` 是 DeepSeek 系扩展字段，**OpenAI 官方会对未知参数返 400**。
+  const [disableThinking, setDisableThinking] = useState(true);
 
   // 上下文窗口的本地即时校验（原在 App 里算，只被本弹窗使用）
   const cwNumber = Number(ctxWindowInput) || 0;
@@ -87,6 +90,8 @@ export function SettingsModal({ initial, onClose, onOpenData, onApplied, onMsg }
       if (nr) setNRecentInput(nr);
       const aa = await invoke<string | null>("get_config", { key: "evolution.auto_analyze" });
       setAutoAnalyze(aa !== "false");
+      const dt = await invoke<string | null>("get_config", { key: "model.disable_thinking" });
+      setDisableThinking(dt !== "false"); // 没设过 = 默认 true
     } catch (e) {
       reportError("读取设置", e);
     }
@@ -106,6 +111,7 @@ export function SettingsModal({ initial, onClose, onOpenData, onApplied, onMsg }
       const nr = Number(nRecentInput);
       if (nr > 0) await invoke("set_config", { key: "context.n_recent", value: String(nr) });
       await invoke("set_config", { key: "evolution.auto_analyze", value: autoAnalyze ? "true" : "false" });
+      await invoke("set_config", { key: "model.disable_thinking", value: disableThinking ? "true" : "false" });
 
       if (apiKeyInput) {
         await invoke("set_api_key", { account: "openai_api_key", key: apiKeyInput });
@@ -195,24 +201,24 @@ export function SettingsModal({ initial, onClose, onOpenData, onApplied, onMsg }
                       <button key={p.v} onClick={() => setCtxWindowInput(p.v)} style={{ height: 24, padding: "0 8px", borderRadius: 6, border: `1px solid ${ctxWindowInput === p.v ? T.accent : T.line}`, background: ctxWindowInput === p.v ? "rgba(255,122,24,.12)" : "transparent", color: ctxWindowInput === p.v ? T.accent : T.text3, cursor: "pointer", fontSize: 10.5 }}>{p.label}</button>
                     ))}
                   </div>
-                  <input value={ctxWindowInput} onChange={(e) => setCtxWindowInput(e.target.value.replace(/[^0-9]/g, ""))} placeholder="模型官方上下文长度，如 1000000" style={{ width: "100%", boxSizing: "border-box", padding: "8px 11px", borderRadius: 8, border: `1px solid ${cwInvalid || cwWarn ? "rgba(240,85,77,.55)" : T.line}`, background: T.fill, color: T.text1, fontFamily: "monospace", fontSize: 12, outline: "none" }} />
+                  <input value={ctxWindowInput} onChange={(e) => setCtxWindowInput(e.target.value.replace(/[^0-9]/g, ""))} placeholder="模型官方上下文长度，如 1000000" style={{ width: "100%", boxSizing: "border-box", padding: "8px 11px", borderRadius: 8, border: `1px solid ${cwInvalid || cwWarn ? "${T.dangerLineStrong}" : T.line}`, background: T.fill, color: T.text1, fontFamily: "monospace", fontSize: 12, outline: "none" }} />
                   <div style={{ fontSize: 10.5, color: cwInvalid || cwWarn ? T.dangerText : T.text3, marginTop: 4, lineHeight: 1.6 }}>
                     {cwInvalid ? "⚠ 请填一个大于 0 的整数" : cwWarn ? "⚠ 建议 ≥ 32,768（低于此值历史几乎放不下；填模型官方值即可）" : "填模型官方上下文长度；软件只吃其中一部分（见下方系数）"}
                   </div>
                 </div>
                 <label style={{ fontSize: 12, color: T.text2 }}>预算系数</label>
                 <div>
-                  <input value={reserveRatio} onChange={(e) => setReserveRatio(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.8" style={{ width: 90, padding: "8px 11px", borderRadius: 8, border: `1px solid ${!(Number(reserveRatio) > 0 && Number(reserveRatio) <= 1) ? "rgba(240,85,77,.55)" : T.line}`, background: T.fill, color: T.text1, fontFamily: "monospace", fontSize: 12, outline: "none" }} />
+                  <input value={reserveRatio} onChange={(e) => setReserveRatio(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.8" style={{ width: 90, padding: "8px 11px", borderRadius: 8, border: `1px solid ${!(Number(reserveRatio) > 0 && Number(reserveRatio) <= 1) ? "${T.dangerLineStrong}" : T.line}`, background: T.fill, color: T.text1, fontFamily: "monospace", fontSize: 12, outline: "none" }} />
                   <span style={{ fontSize: 10.5, color: T.text3, marginLeft: 8 }}>0.8 = 只吃窗口的 80%，留 20% 保底防突发（0~1）</span>
                 </div>
                 <label style={{ fontSize: 12, color: T.text2 }}>每日上限</label>
                 <div>
-                  <input value={nRecentInput} onChange={(e) => setNRecentInput(e.target.value.replace(/[^0-9]/g, ""))} placeholder="10" style={{ width: 90, padding: "8px 11px", borderRadius: 8, border: `1px solid ${!(Number(nRecentInput) > 0) ? "rgba(240,85,77,.55)" : T.line}`, background: T.fill, color: T.text1, fontFamily: "monospace", fontSize: 12, outline: "none" }} />
+                  <input value={nRecentInput} onChange={(e) => setNRecentInput(e.target.value.replace(/[^0-9]/g, ""))} placeholder="10" style={{ width: 90, padding: "8px 11px", borderRadius: 8, border: `1px solid ${!(Number(nRecentInput) > 0) ? "${T.dangerLineStrong}" : T.line}`, background: T.fill, color: T.text1, fontFamily: "monospace", fontSize: 12, outline: "none" }} />
                   <span style={{ fontSize: 10.5, color: T.text3, marginLeft: 8 }}>条/天；由预算倒推的 N 会被它封顶（跨天时"近三天"各自的上限）</span>
                 </div>
                 <label style={{ fontSize: 12, color: T.text2 }}>单次最大输出</label>
                 <div>
-                  <input value={maxTokensInput} onChange={(e) => setMaxTokensInput(e.target.value.replace(/[^0-9]/g, ""))} placeholder="4000" style={{ width: 90, padding: "8px 11px", borderRadius: 8, border: `1px solid ${!(Number(maxTokensInput) > 0) ? "rgba(240,85,77,.55)" : T.line}`, background: T.fill, color: T.text1, fontFamily: "monospace", fontSize: 12, outline: "none" }} />
+                  <input value={maxTokensInput} onChange={(e) => setMaxTokensInput(e.target.value.replace(/[^0-9]/g, ""))} placeholder="4000" style={{ width: 90, padding: "8px 11px", borderRadius: 8, border: `1px solid ${!(Number(maxTokensInput) > 0) ? "${T.dangerLineStrong}" : T.line}`, background: T.fill, color: T.text1, fontFamily: "monospace", fontSize: 12, outline: "none" }} />
                   <span style={{ fontSize: 10.5, color: T.text3, marginLeft: 8 }}>token；会连同安全余量（800）一起从预算里预留出去</span>
                 </div>
               </div>
@@ -220,12 +226,27 @@ export function SettingsModal({ initial, onClose, onOpenData, onApplied, onMsg }
                 按当前设置：可用输入预算 = {fmtNum(Math.max(Math.round(cwNumber * (Number(reserveRatio) || 0.8)) - (Number(maxTokensInput) || 4000) - 800, 0))} token
                 <span style={{ color: T.text3 }}>（= 窗口 {fmtNum(cwNumber)} × {Number(reserveRatio) || 0.8} − 输出 {fmtNum(Number(maxTokensInput) || 4000)} − 安全余量 800）</span>
               </div>
-              <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
+              <div style={{ marginTop: 12, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <button onClick={() => void saveAll()} style={{ height: 32, padding: "0 16px", borderRadius: 8, border: `1px solid ${T.line}`, background: T.fill, color: T.text2, cursor: "pointer", fontSize: 12.5 }}>保存设置</button>
                 <button onClick={() => void runTest()} disabled={testBusy} style={{ height: 32, padding: "0 16px", borderRadius: 8, border: "none", background: GRAD_ACCENT, color: T.onAccent, cursor: "pointer", fontSize: 12.5, fontWeight: 650 }}>{testBusy ? "测试中..." : "测试连接"}</button>
+                <div style={{ flex: 1 }} />
+                {/* 2026-11-30：思考开关。跟其它配置一样**随「保存设置」落库**（不是即时生效）。
+                    为什么默认勾上：思考型模型不关思考时，主对话会「空内容」、测试连接会失败。 */}
+                <label
+                  title="思考型模型（reasoner 类）不关思考会返回空内容；连 OpenAI 官方 API 时请取消勾选（那边不认这个字段，会 400）"
+                  style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: T.text2, cursor: "pointer", userSelect: "none" }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={disableThinking}
+                    onChange={(e) => setDisableThinking(e.target.checked)}
+                    style={{ cursor: "pointer", accentColor: T.accent }}
+                  />
+                  关闭模型思考（推荐）
+                </label>
               </div>
               {testResult && (
-                <div style={{ marginTop: 10, padding: 8, background: testResult.ok ? "rgba(55,201,120,.1)" : "rgba(240,85,77,.1)", border: `1px solid ${testResult.ok ? "rgba(55,201,120,.4)" : "rgba(240,85,77,.4)"}`, borderRadius: 6, fontSize: 13, color: testResult.ok ? T.ok : T.dangerText }}>
+                <div style={{ marginTop: 10, padding: 8, background: testResult.ok ? "rgba(55,201,120,.1)" : "rgba(240,85,77,.1)", border: `1px solid ${testResult.ok ? "rgba(55,201,120,.4)" : "${T.dangerLineMid}"}`, borderRadius: 6, fontSize: 13, color: testResult.ok ? T.ok : T.dangerText }}>
                   <div>{testResult.ok ? "✅" : "❌"} {testResult.detail}</div>
                   {testResult.reply && <div style={{ marginTop: 4, color: T.text1 }}>AI 回复：<b>{testResult.reply}</b></div>}
                 </div>
