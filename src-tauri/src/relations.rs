@@ -376,12 +376,14 @@ pub fn rel_direction_line(text: &str, dir: &str, desc: &str) -> String {
 pub fn rel_value_line(from: &str, to: &str, strength: i64, state: &str) -> String {
     let band = strength_band(strength);
     let st = state.trim();
+    // 表演描述本身以「。」结尾，拼进句子时要去掉，否则会出现「。；」这种怪标点
+    let perf = strength_performance(band).trim_end_matches('。');
     format!(
         "- {} → {}：关系「{}」——{}；态势「{}」——{}",
         from,
         to,
         band,
-        strength_performance(band),
+        perf,
         st,
         state_performance(st)
     )
