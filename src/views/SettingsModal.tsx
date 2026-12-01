@@ -17,6 +17,7 @@ import { reportError } from "../lib/errors";
 import { fmtNum } from "../lib/parse";
 import { T, GRAD_ACCENT } from "../theme";
 import { useConfirm } from "../confirm";
+import { MobileConnect } from "./MobileConnect";
 
 export type SettingsApplied = {
   baseUrl: string;
@@ -251,6 +252,7 @@ export function SettingsModal({ initial, onClose, onOpenData, onApplied, onMsg }
                   {testResult.reply && <div style={{ marginTop: 4, color: T.text1 }}>AI 回复：<b>{testResult.reply}</b></div>}
                 </div>
               )}
+              <MobileConnect />
             </div>
           )}
         </div>

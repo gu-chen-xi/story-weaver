@@ -120,6 +120,8 @@ pub fn status() -> Value {
         "paired": guard.token.is_some(),
         "remote": guard.remote,
         "port": PORT,
+        "lan_ip": lan_ip(),
+        "url": format!("http://{}:{PORT}/m", lan_ip()),
     })
 }
 
@@ -170,10 +172,12 @@ pub(crate) fn router() -> Router {
 pub async fn start() {
     let app = router();
 
-    let addr = SocketAddr::from(([127, 0, 0, 1], PORT));
+    // 2026-12-01：绑 0.0.0.0 —— 手机要能从局域网连进来。
+    // 安全性靠配对码（5 分钟 + 错 3 次作废）兜底，不是靠"只绑本机"。
+    let addr = SocketAddr::from(([0, 0, 0, 0], PORT));
     match tokio::net::TcpListener::bind(addr).await {
         Ok(listener) => {
-            eprintln!("[mobile] 手机端服务已启动：http://{addr}/m");
+            eprintln!("[mobile] 手机端服务已启动：http://{}:{PORT}/m", lan_ip());
             eprintln!(
                 "[mobile] 配对码 = {}（{} 分钟内有效）",
                 status()["code"].as_str().unwrap_or("?"),
@@ -307,6 +311,21 @@ async fn stories(State(st): State<AppState>, headers: HeaderMap) -> Response {
         )
             .into_response(),
     }
+}
+
+/// 本机在局域网里的地址（手机要输这个）。
+///
+/// 做法：UDP socket `connect` 到一个外部地址 —— **不发任何包**，只是让系统按路由表
+/// 选一个出口网卡，然后读这条 socket 的 `local_addr()`。断网/无路由时退回 127.0.0.1。
+fn lan_ip() -> String {
+    use std::net::UdpSocket;
+    UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| {
+            s.connect("8.8.8.8:80")?;
+            s.local_addr()
+        })
+        .map(|a| a.ip().to_string())
+        .unwrap_or_else(|_| "127.0.0.1".to_string())
 }
 
 fn now_label() -> String {
