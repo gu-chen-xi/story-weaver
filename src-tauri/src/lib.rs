@@ -30,6 +30,7 @@ mod image_stamp;
 mod keychain;
 mod keys;
 mod memory;
+mod mobile;
 mod ollama;
 mod outline;
 mod pardon;
@@ -2906,6 +2907,12 @@ pub fn run() {
             };
             app.manage(pool.clone());
             trace("数据库就绪，即将进入事件循环（窗口随后创建）");
+
+            // 手机端远程访问（feat/ios-remote，2026-12-01）：只读 HTTP 服务。
+            // **后台 task**，启动失败（端口被占 / 环境不支持）只打日志，绝不影响桌面主流程。
+            tauri::async_runtime::spawn(async {
+                mobile::start().await;
+            });
 
             // ===== 安全：清掉配置表里**历史遗留的明文 API Key** =====
             //
