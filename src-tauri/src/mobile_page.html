@@ -10,13 +10,13 @@
     --win: #16181d; --panel: #1c1f26; --line: #2e333d; --fill: #191c22;
     --text1: #e8eaf0; --text2: #a3a9b8; --text3: #6f7686;
     --accent: #FF7A18; --on-accent: #231505;
-    --info: #5b8cff; --ok: #37c978;
+    --ok: #37c978; --danger: #f0554d;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; background: var(--win); color: var(--text1);
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums; min-height: 100vh;
     padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
   }
   header {
@@ -27,9 +27,31 @@
   header h1 { font-size: 15px; font-weight: 700; margin: 0; flex: 1; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); }
   .dot.on { background: var(--ok); }
-  .dot.off { background: #f0554d; }
+  .dot.off { background: var(--danger); }
   .sub { font-size: 11px; color: var(--text3); }
   main { padding: 12px 16px 40px; }
+
+  /* ---- 配对 ---- */
+  #pair { display: none; max-width: 420px; margin: 12vh auto 0; text-align: center; }
+  #pair h2 { font-size: 17px; margin: 0 0 6px; }
+  #pair p { font-size: 12.5px; color: var(--text3); line-height: 1.7; margin: 0 0 20px; }
+  #code {
+    width: 100%; text-align: center; font-size: 30px; letter-spacing: .28em;
+    padding: 14px 8px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--fill); color: var(--text1); font-family: ui-monospace, monospace;
+    outline: none;
+  }
+  #code:focus { border-color: rgba(255,122,24,.55); }
+  #pairBtn {
+    width: 100%; margin-top: 12px; height: 46px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg,#FF7A18,#ff9a45); color: var(--on-accent);
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  #pairBtn:disabled { opacity: .45; }
+  #pairMsg { margin-top: 12px; font-size: 12.5px; min-height: 18px; color: #ff8c85; }
+
+  /* ---- 列表 ---- */
+  #app { display: none; }
   .card {
     display: block; width: 100%; text-align: left; cursor: pointer;
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
@@ -41,6 +63,11 @@
   .empty, .err { padding: 24px 4px; font-size: 12.5px; color: var(--text3); text-align: center; }
   .err { color: #ff8c85; }
   .hint { margin-top: 16px; font-size: 11px; color: var(--text3); line-height: 1.7; }
+  .unpair {
+    display: block; margin: 24px auto 0; padding: 8px 14px; border-radius: 9px;
+    background: transparent; border: 1px solid var(--line); color: var(--text3);
+    font-size: 11.5px; cursor: pointer;
+  }
 </style>
 </head>
 <body>
@@ -49,30 +76,95 @@
   <h1>织梦机 · 手机端</h1>
   <span class="sub" id="ver">只读</span>
 </header>
+
 <main>
-  <div id="list" class="empty">正在连接桌面…</div>
-  <div class="hint">
-    这一版是<b>只读</b>：能看故事和剧情，不能发消息、也没有任何写操作。<br>
-    桌面软件需要保持开着，手机和电脑在同一 Wi-Fi 下。
-  </div>
+  <!-- 配对 -->
+  <section id="pair">
+    <h2>输入电脑上显示的配对码</h2>
+    <p>电脑上打开「设置 → 手机连接」，把那 6 位数字填进来。<br>码 5 分钟内有效，输错 3 次会作废。</p>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">
+    <button id="pairBtn" disabled>连接</button>
+    <div id="pairMsg"></div>
+  </section>
+
+  <!-- 故事列表 -->
+  <section id="app">
+    <div id="list" class="empty">正在读取…</div>
+    <button class="unpair" id="unpair">断开这台手机</button>
+    <div class="hint">
+      这一版是<b>只读</b>：能看故事和剧情，不能发消息。<br>
+      电脑软件要保持开着，手机和电脑在同一 Wi-Fi 下。
+    </div>
+  </section>
 </main>
+
 <script>
-(async () => {
-  const dot = document.getElementById('dot');
-  const ver = document.getElementById('ver');
-  const list = document.getElementById('list');
+const TOKEN_KEY = 'sw_mobile_token';
+const $ = (id) => document.getElementById(id);
+const dot = $('dot'), ver = $('ver'), list = $('list');
+let token = localStorage.getItem(TOKEN_KEY) || '';
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({ 'X-Token': token }, opts.headers || {});
+  const r = await fetch(path, Object.assign({}, opts, { headers }));
+  if (r.status === 401) { localStorage.removeItem(TOKEN_KEY); token = ''; showPair('需要重新配对'); throw new Error('未配对'); }
+  return r;
+}
+
+function showPair(msg) {
+  $('app').style.display = 'none';
+  $('pair').style.display = 'block';
+  dot.className = 'dot';
+  if (msg) $('pairMsg').textContent = msg;
+}
+
+function setCodeState() {
+  const v = ($('code').value || '').replace(/\D/g, '');
+  $('code').value = v;
+  $('pairBtn').disabled = v.length !== 6;
+}
+
+$('code').addEventListener('input', setCodeState);
+
+$('pairBtn').addEventListener('click', async () => {
+  const code = $('code').value;
+  $('pairBtn').disabled = true;
+  $('pairMsg').textContent = '';
   try {
-    const h = await (await fetch('/m/api/health')).json();
-    dot.className = 'dot on';
-    ver.textContent = 'v' + h.version + ' · 只读';
-    const d = await (await fetch('/m/api/stories')).json();
+    const r = await fetch('/m/api/pair', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    const j = await r.json();
+    if (!j.ok) { $('pairMsg').textContent = j.error || '配对失败'; return; }
+    token = j.token;
+    localStorage.setItem(TOKEN_KEY, token);
+    await loadStories();
+  } catch (e) {
+    $('pairMsg').textContent = '连不上电脑：' + e.message;
+  } finally {
+    $('pairBtn').disabled = false;
+  }
+});
+
+$('unpair').addEventListener('click', () => {
+  localStorage.removeItem(TOKEN_KEY);
+  token = '';
+  showPair('已在这台手机上断开。电脑那边也要点「踢掉」或「重新生成」才算失效。');
+});
+
+async function loadStories() {
+  $('pair').style.display = 'none';
+  $('app').style.display = 'block';
+  list.className = 'empty';
+  list.textContent = '正在读取…';
+  try {
+    const d = await (await api('/m/api/stories')).json();
     if (!d.ok) throw new Error(d.error || '读取失败');
+    dot.className = 'dot on';
     const items = d.stories || [];
-    if (!items.length) {
-      list.className = 'empty';
-      list.textContent = '还没有故事。先在电脑上新建一个。';
-      return;
-    }
+    if (!items.length) { list.textContent = '还没有故事。先在电脑上新建一个。'; return; }
     list.className = '';
     list.innerHTML = '';
     for (const s of items) {
@@ -88,8 +180,22 @@
   } catch (e) {
     dot.className = 'dot off';
     list.className = 'err';
-    list.textContent = '连不上桌面：' + e.message;
+    list.textContent = '读取失败：' + e.message;
   }
+}
+
+(async () => {
+  try {
+    const h = await (await fetch('/m/api/health')).json();
+    ver.textContent = 'v' + h.version + ' · 只读';
+  } catch (e) {
+    dot.className = 'dot off';
+    list.className = 'err';
+    list.textContent = '连不上桌面：' + e.message;
+    return;
+  }
+  if (!token) { showPair(''); return; }
+  await loadStories();
 })();
 </script>
 </body>

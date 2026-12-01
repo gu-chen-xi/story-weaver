@@ -2996,6 +2996,7 @@ pub fn run() {
             portraits::portrait_list, portraits::portrait_import, portraits::portrait_create, portraits::portrait_bind,
             portraits::portrait_group_set, portraits::portrait_group_remove, portraits::portrait_tag_batch, portraits::portrait_tag_set, portraits::portrait_export, portraits::portrait_delete,
             portraits::portrait_update_params,
+            mobile::mobile_status, mobile::mobile_regenerate, mobile::mobile_kick,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

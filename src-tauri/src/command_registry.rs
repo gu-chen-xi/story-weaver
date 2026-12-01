@@ -684,6 +684,18 @@ pub const COMMANDS: &[Cmd] = &[
         name: "portraits::portrait_update_params",
         domain: Domain::Write,
     },
+    Cmd {
+        name: "mobile::mobile_status",
+        domain: Domain::Read,
+    },
+    Cmd {
+        name: "mobile::mobile_regenerate",
+        domain: Domain::Write,
+    },
+    Cmd {
+        name: "mobile::mobile_kick",
+        domain: Domain::Write,
+    },
 ];
 
 pub fn domain_of(name: &str) -> Option<Domain> {
