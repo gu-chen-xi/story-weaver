@@ -10,7 +10,7 @@
     --win: #16181d; --panel: #1c1f26; --line: #2e333d; --fill: #191c22;
     --text1: #e8eaf0; --text2: #a3a9b8; --text3: #6f7686;
     --accent: #FF7A18; --on-accent: #231505;
-    --ok: #37c978; --danger: #f0554d;
+    --ok: #37c978; --danger: #f0554d; --info: #5b8cff;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -21,25 +21,28 @@
   }
   header {
     position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px;
-    padding: 12px 16px; background: rgba(22,24,29,.92);
+    padding: 12px 14px; background: rgba(22,24,29,.94);
     backdrop-filter: saturate(180%) blur(12px); border-bottom: 1px solid var(--line);
   }
-  header h1 { font-size: 15px; font-weight: 700; margin: 0; flex: 1; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); }
+  header h1 { font-size: 15px; font-weight: 700; margin: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .back {
+    flex: none; width: 30px; height: 30px; border: none; border-radius: 8px; background: var(--line);
+    color: var(--text1); font-size: 15px; line-height: 1; cursor: pointer;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); flex: none; }
   .dot.on { background: var(--ok); }
   .dot.off { background: var(--danger); }
-  .sub { font-size: 11px; color: var(--text3); }
-  main { padding: 12px 16px 40px; }
+  .sub { font-size: 11px; color: var(--text3); flex: none; }
+  main { padding: 12px 14px 40px; }
 
-  /* ---- 配对 ---- */
+  /* 配对 */
   #pair { display: none; max-width: 420px; margin: 12vh auto 0; text-align: center; }
   #pair h2 { font-size: 17px; margin: 0 0 6px; }
   #pair p { font-size: 12.5px; color: var(--text3); line-height: 1.7; margin: 0 0 20px; }
   #code {
     width: 100%; text-align: center; font-size: 30px; letter-spacing: .28em;
     padding: 14px 8px; border-radius: 12px; border: 1px solid var(--line);
-    background: var(--fill); color: var(--text1); font-family: ui-monospace, monospace;
-    outline: none;
+    background: var(--fill); color: var(--text1); font-family: ui-monospace, monospace; outline: none;
   }
   #code:focus { border-color: rgba(255,122,24,.55); }
   #pairBtn {
@@ -50,8 +53,7 @@
   #pairBtn:disabled { opacity: .45; }
   #pairMsg { margin-top: 12px; font-size: 12.5px; min-height: 18px; color: #ff8c85; }
 
-  /* ---- 列表 ---- */
-  #app { display: none; }
+  /* 列表 */
   .card {
     display: block; width: 100%; text-align: left; cursor: pointer;
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
@@ -59,7 +61,7 @@
   }
   .card:active { transform: scale(.985); border-color: var(--accent); }
   .card .t { font-size: 14px; font-weight: 600; }
-  .card .m { margin-top: 4px; font-size: 11.5px; color: var(--text3); }
+  .card .m { margin-top: 4px; font-size: 11.5px; color: var(--text3); line-height: 1.6; }
   .empty, .err { padding: 24px 4px; font-size: 12.5px; color: var(--text3); text-align: center; }
   .err { color: #ff8c85; }
   .hint { margin-top: 16px; font-size: 11px; color: var(--text3); line-height: 1.7; }
@@ -68,62 +70,103 @@
     background: transparent; border: 1px solid var(--line); color: var(--text3);
     font-size: 11.5px; cursor: pointer;
   }
+
+  /* 消息 */
+  .msg { margin-bottom: 14px; display: flex; }
+  .msg.user { justify-content: flex-end; }
+  .bubble {
+    max-width: 88%; padding: 9px 12px; border-radius: 12px; font-size: 13.5px;
+    line-height: 1.75; white-space: pre-wrap; word-break: break-word;
+  }
+  .msg.assistant .bubble { background: var(--panel); border: 1px solid var(--line); border-top-left-radius: 4px; }
+  .msg.user .bubble { background: rgba(91,140,255,.14); border: 1px solid rgba(91,140,255,.32); border-top-right-radius: 4px; color: var(--text1); }
+  /* assistant 正文里的几种行 */
+  .line-dialog { color: var(--text1); }
+  .line-act { color: var(--text2); }
+  .line-inner { color: #c9a7d8; font-style: italic; }
+  .speaker { color: var(--accent); font-weight: 700; }
+  .tod { font-size: 10.5px; color: var(--text3); margin: 0 0 10px; text-align: center; }
 </style>
 </head>
 <body>
 <header>
+  <button class="back" id="back" style="display:none">←</button>
   <span class="dot" id="dot"></span>
-  <h1>织梦机 · 手机端</h1>
+  <h1 id="title">织梦机 · 手机端</h1>
   <span class="sub" id="ver">只读</span>
 </header>
 
 <main>
-  <!-- 配对 -->
   <section id="pair">
     <h2>输入电脑上显示的配对码</h2>
-    <p>电脑上打开「设置 → 手机连接」，把那 6 位数字填进来。<br>码 5 分钟内有效，输错 3 次会作废。</p>
+    <p>电脑上打开「设置 → 📱 手机连接」，把那 6 位数字填进来。<br>码 5 分钟内有效，输错 3 次会作废。</p>
     <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">
     <button id="pairBtn" disabled>连接</button>
     <div id="pairMsg"></div>
   </section>
 
-  <!-- 故事列表 -->
-  <section id="app">
-    <div id="list" class="empty">正在读取…</div>
+  <section id="view-stories" style="display:none">
+    <div id="storyList" class="empty">正在读取…</div>
     <button class="unpair" id="unpair">断开这台手机</button>
     <div class="hint">
       这一版是<b>只读</b>：能看故事和剧情，不能发消息。<br>
-      电脑软件要保持开着，手机和电脑在同一 Wi-Fi 下。
+      电脑软件要保持开着，手机和电脑在同一网络下。
     </div>
+  </section>
+
+  <section id="view-nodes" style="display:none">
+    <div id="nodeList" class="empty">正在读取…</div>
+  </section>
+
+  <section id="view-messages" style="display:none">
+    <div id="msgList" class="empty">正在读取…</div>
   </section>
 </main>
 
 <script>
 const TOKEN_KEY = 'sw_mobile_token';
 const $ = (id) => document.getElementById(id);
-const dot = $('dot'), ver = $('ver'), list = $('list');
+const dot = $('dot'), ver = $('ver'), title = $('title'), back = $('back');
 let token = localStorage.getItem(TOKEN_KEY) || '';
 
-async function api(path, opts = {}) {
-  const headers = Object.assign({ 'X-Token': token }, opts.headers || {});
-  const r = await fetch(path, Object.assign({}, opts, { headers }));
-  if (r.status === 401) { localStorage.removeItem(TOKEN_KEY); token = ''; showPair('需要重新配对'); throw new Error('未配对'); }
-  return r;
+// 当前位置：stories / nodes / messages（返回键按这个走）
+let where = { name: 'stories', storyId: null, nodeId: null, storyTitle: '' };
+
+async function api(path) {
+  const r = await fetch(path, { headers: { 'X-Token': token } });
+  if (r.status === 401) {
+    localStorage.removeItem(TOKEN_KEY);
+    token = '';
+    showPair('需要重新配对');
+    throw new Error('未配对');
+  }
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || '读取失败');
+  return j;
+}
+
+function showOnly(id) {
+  for (const s of ['pair', 'view-stories', 'view-nodes', 'view-messages']) {
+    $(s).style.display = s === id ? 'block' : 'none';
+  }
 }
 
 function showPair(msg) {
-  $('app').style.display = 'none';
-  $('pair').style.display = 'block';
+  showOnly('pair');
   dot.className = 'dot';
+  title.textContent = '织梦机 · 手机端';
+  back.style.display = 'none';
   if (msg) $('pairMsg').textContent = msg;
 }
 
+function setBack(show) { back.style.display = show ? 'block' : 'none'; }
+
+// ---------- 配对 ----------
 function setCodeState() {
   const v = ($('code').value || '').replace(/\D/g, '');
   $('code').value = v;
   $('pairBtn').disabled = v.length !== 6;
 }
-
 $('code').addEventListener('input', setCodeState);
 
 $('pairBtn').addEventListener('click', async () => {
@@ -140,7 +183,7 @@ $('pairBtn').addEventListener('click', async () => {
     if (!j.ok) { $('pairMsg').textContent = j.error || '配对失败'; return; }
     token = j.token;
     localStorage.setItem(TOKEN_KEY, token);
-    await loadStories();
+    await goStories();
   } catch (e) {
     $('pairMsg').textContent = '连不上电脑：' + e.message;
   } finally {
@@ -154,19 +197,27 @@ $('unpair').addEventListener('click', () => {
   showPair('已在这台手机上断开。电脑那边也要点「踢掉」或「重新生成」才算失效。');
 });
 
-async function loadStories() {
-  $('pair').style.display = 'none';
-  $('app').style.display = 'block';
+back.addEventListener('click', () => {
+  if (where.name === 'messages') { void goNodes(where.storyId, where.storyTitle); }
+  else { void goStories(); }
+});
+
+// ---------- 故事列表 ----------
+async function goStories() {
+  showOnly('view-stories');
+  setBack(false);
+  title.textContent = '织梦机 · 手机端';
+  where = { name: 'stories', storyId: null, nodeId: null, storyTitle: '' };
+  const list = $('storyList');
   list.className = 'empty';
   list.textContent = '正在读取…';
   try {
-    const d = await (await api('/m/api/stories')).json();
-    if (!d.ok) throw new Error(d.error || '读取失败');
+    const d = await api('/m/api/stories');
     dot.className = 'dot on';
     const items = d.stories || [];
     if (!items.length) { list.textContent = '还没有故事。先在电脑上新建一个。'; return; }
     list.className = '';
-    list.innerHTML = '';
+    list.textContent = '';
     for (const s of items) {
       const b = document.createElement('button');
       b.className = 'card';
@@ -174,7 +225,7 @@ async function loadStories() {
       const m = document.createElement('div'); m.className = 'm';
       m.textContent = '最近编辑 ' + (s.updated_at || '—');
       b.append(t, m);
-      b.addEventListener('click', () => { location.href = '/m/story/' + s.id; });
+      b.addEventListener('click', () => void goNodes(s.id, s.title));
       list.appendChild(b);
     }
   } catch (e) {
@@ -184,18 +235,128 @@ async function loadStories() {
   }
 }
 
+// ---------- 节点列表 ----------
+async function goNodes(storyId, storyTitle) {
+  showOnly('view-nodes');
+  setBack(true);
+  title.textContent = storyTitle || '剧情';
+  where = { name: 'nodes', storyId, nodeId: null, storyTitle };
+  const list = $('nodeList');
+  list.className = 'empty';
+  list.textContent = '正在读取…';
+  try {
+    const d = await api('/m/api/story/' + encodeURIComponent(storyId) + '/nodes');
+    const nodes = (d.nodes || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    if (!nodes.length) { list.textContent = '这个故事还没有剧情节点。'; return; }
+    list.className = '';
+    list.textContent = '';
+    for (const n of nodes) {
+      const b = document.createElement('button');
+      b.className = 'card';
+      const t = document.createElement('div'); t.className = 't';
+      t.textContent = n.date_label + (n.is_flashback ? ' · 回忆' : '');
+      b.appendChild(t);
+      if (n.day_summary) {
+        const m = document.createElement('div'); m.className = 'm';
+        m.textContent = n.day_summary;
+        b.appendChild(m);
+      }
+      b.addEventListener('click', () => void goMessages(storyId, n.id, n.date_label, storyTitle));
+      list.appendChild(b);
+    }
+  } catch (e) {
+    list.className = 'err';
+    list.textContent = '读取失败：' + e.message;
+  }
+}
+
+// ---------- 消息 ----------
+/** assistant 正文按行分型：台词 / 动作 / 内心 / 旁白 —— 全部走 textContent，永不拼 HTML。 */
+function renderAssistantBody(container, text) {
+  const lines = String(text || '').split('\n');
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    const div = document.createElement('div');
+    if (/^\[[^\]]+\]/.test(line)) {
+      div.className = 'line-dialog';
+      const m = line.match(/^\[([^\]]+)\](/);
+      const sp = document.createElement('span');
+      sp.className = 'speaker';
+      sp.textContent = m[1];
+      div.appendChild(sp);
+      div.appendChild(document.createTextNode(line.slice(m[0].length)));
+    } else if (/^（.*）$/.test(line) || /^\(.*\)$/.test(line)) {
+      div.className = 'line-act';
+      div.textContent = line;
+    } else if (/^\*.*\*$/.test(line)) {
+      div.className = 'line-inner';
+      div.textContent = line.slice(1, -1);
+    } else {
+      div.className = 'line-act';
+      div.textContent = line;
+    }
+    container.appendChild(div);
+  }
+}
+
+async function goMessages(storyId, nodeId, label, storyTitle) {
+  showOnly('view-messages');
+  setBack(true);
+  title.textContent = label || '消息';
+  where = { name: 'messages', storyId, nodeId, storyTitle };
+  const list = $('msgList');
+  list.className = 'empty';
+  list.textContent = '正在读取…';
+  try {
+    const d = await api('/m/api/story/' + encodeURIComponent(storyId) + '/node/' + nodeId + '/messages');
+    const msgs = d.messages || [];
+    if (!msgs.length) { list.textContent = '这一天还没有对话。'; return; }
+    list.className = '';
+    list.textContent = '';
+    let lastTod = '';
+    for (const m of msgs) {
+      // 时段变了插一个小标（早/午/晚）
+      if (m.tod && m.tod !== lastTod) {
+        lastTod = m.tod;
+        const t = document.createElement('div'); t.className = 'tod'; t.textContent = m.tod;
+        list.appendChild(t);
+      }
+      const wrap = document.createElement('div');
+      wrap.className = 'msg ' + (m.role === 'user' ? 'user' : 'assistant');
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      if (m.role === 'user') {
+        bubble.textContent = m.content;
+      } else {
+        renderAssistantBody(bubble, m.content);
+      }
+      wrap.appendChild(bubble);
+      list.appendChild(wrap);
+    }
+    // 进到消息页时直接滚到最新一条
+    window.scrollTo(0, document.body.scrollHeight);
+  } catch (e) {
+    list.className = 'err';
+    list.textContent = '读取失败：' + e.message;
+  }
+}
+
+// ---------- 启动 ----------
 (async () => {
   try {
     const h = await (await fetch('/m/api/health')).json();
     ver.textContent = 'v' + h.version + ' · 只读';
   } catch (e) {
     dot.className = 'dot off';
+    showOnly('view-stories');
+    const list = $('storyList');
     list.className = 'err';
     list.textContent = '连不上桌面：' + e.message;
     return;
   }
   if (!token) { showPair(''); return; }
-  await loadStories();
+  await goStories();
 })();
 </script>
 </body>

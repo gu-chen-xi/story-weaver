@@ -23,7 +23,7 @@
 //! 写操作 / Key / 删库**根本没有路由** —— 没有路由就调不到，比"路由里判断一下"更难出漏。
 
 use axum::body::Bytes;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -165,6 +165,8 @@ pub(crate) fn router() -> Router {
         .route("/m/api/health", get(health))
         .route("/m/api/pair", post(pair))
         .route("/m/api/stories", get(stories))
+        .route("/m/api/story/{id}/nodes", get(story_nodes))
+        .route("/m/api/story/{id}/node/{nid}/messages", get(node_messages))
         .with_state(state)
 }
 
@@ -348,6 +350,50 @@ fn lan_ip() -> String {
         .unwrap_or_else(|_| "127.0.0.1".to_string())
 }
 
+/// 某个故事的时间线节点（只读，要 token）。
+async fn story_nodes(headers: HeaderMap, Path(id): Path<String>) -> Response {
+    if !token_ok_global(&headers) {
+        return unauthorized();
+    }
+    match crate::timeline::list_timeline_nodes(&id).await {
+        Ok(nodes) => Json(json!({ "ok": true, "nodes": nodes })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": format!("读取节点失败：{e}") })),
+        )
+            .into_response(),
+    }
+}
+
+/// 某个节点的消息（只读，要 token）。
+async fn node_messages(headers: HeaderMap, Path((id, nid)): Path<(String, i64)>) -> Response {
+    if !token_ok_global(&headers) {
+        return unauthorized();
+    }
+    match crate::timeline::list_messages(&id, nid).await {
+        Ok(msgs) => Json(json!({ "ok": true, "messages": msgs })).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": format!("读取消息失败：{e}") })),
+        )
+            .into_response(),
+    }
+}
+
+/// token 校验（不依赖 `AppState`，因为状态在全局唯一一份）。
+fn token_ok_global(headers: &HeaderMap) -> bool {
+    let pairing = shared();
+    let guard = pairing.lock().unwrap();
+    let Some(expected) = guard.token.as_ref() else {
+        return false;
+    };
+    headers
+        .get("x-token")
+        .and_then(|v| v.to_str().ok())
+        .map(|got| got == expected)
+        .unwrap_or(false)
+}
+
 fn now_label() -> String {
     // 不引时间库：用系统时间戳换算成本地时分（够看）
     let secs = std::time::SystemTime::now()
@@ -443,6 +489,16 @@ mod tests {
     }
 
     /// 码不对 → 401；错满 3 次 → 作废（再试就是 410）。
+    /// 看剧情也得有 token：节点和消息跟故事列表同级，不能漏。
+    #[tokio::test]
+    async fn story_routes_require_token() {
+        let base = spawn_test_server().await;
+        for path in ["/m/api/story/5/nodes", "/m/api/story/5/node/1/messages"] {
+            let r = reqwest::get(format!("{base}{path}")).await.unwrap();
+            assert_eq!(r.status(), 401, "{path} 没 token 必须 401");
+        }
+    }
+
     #[tokio::test]
     async fn wrong_code_locks_out_after_three_tries() {
         let base = spawn_test_server().await;
