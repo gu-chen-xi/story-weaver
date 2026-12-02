@@ -18,6 +18,7 @@ mod export;
 mod foreshadow;
 #[cfg(test)]
 mod frontend_guard;
+mod gen_bus;
 mod gen_cancel;
 mod generate_stream;
 mod generator;
