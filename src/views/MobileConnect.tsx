@@ -19,6 +19,8 @@ type MobileStatus = {
   port: number;
   lan_ip: string;
   url: string;
+  /// 候选地址：第一个最可能对，后面的是多网卡时的退路
+  urls: string[];
 };
 
 export function MobileConnect() {
@@ -143,6 +145,22 @@ export function MobileConnect() {
         </span>
         <span style={{ color: T.text3, marginLeft: 6 }}>{copied === "url" ? "已复制 ✓" : ""}</span>
       </div>
+
+      {(st?.urls?.length ?? 0) > 1 && (
+        <div style={{ marginTop: 4, fontSize: 10.5, color: T.text3, lineHeight: 1.7 }}>
+          连不上就试试这几个：
+          {st!.urls.slice(1).map((u) => (
+            <span
+              key={u}
+              onClick={() => void copy(u, u)}
+              title="点击复制"
+              style={{ fontFamily: "ui-monospace, monospace", color: T.info, marginLeft: 8, cursor: "pointer", userSelect: "all" }}
+            >
+              {u}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <button
