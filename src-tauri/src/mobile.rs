@@ -23,7 +23,7 @@
 //! 写操作 / Key / 删库**根本没有路由** —— 没有路由就调不到，比"路由里判断一下"更难出漏。
 
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -43,6 +43,14 @@ const PORT: u16 = 17321;
 const CODE_TTL: Duration = Duration::from_secs(300);
 /// 最多错几次就作废
 const MAX_FAILS: u32 = 3;
+
+/// 配对结果的持久化键（2026-12-02）。
+///
+/// 为什么要持久化：配对状态原来是**进程内内存**，软件一重启 token 就没了 ——
+/// 手机端会突然 401、退回配对页，用户看到的是"昨天还好好的，今天连不上了"（塘主实测）。
+/// 存进 `library.db` 的 `configs` 后，重启能恢复；要断开仍然靠「重新生成」/「踢掉」。
+const CFG_TOKEN: &str = "mobile.pair_token";
+const CFG_REMOTE: &str = "mobile.pair_remote";
 
 /// 配对状态（进程内，重启即清空 —— 重启后本来就要重新配）
 #[derive(Debug)]
@@ -101,14 +109,6 @@ fn gen_code() -> String {
     format!("{n:06}")
 }
 
-/// 共享状态（Router 的 State）
-#[derive(Clone)]
-struct AppState {
-    pairing: Arc<Mutex<Pairing>>,
-    /// 真正监听的主机（绑 0.0.0.0 时给它看真实局域网 IP 用；目前先记 127.0.0.1）
-    bound: String,
-}
-
 /// 当前配对状态快照（给桌面端读：显示码、剩余时间、已连设备）
 pub fn status() -> Value {
     let pairing = shared();
@@ -126,19 +126,26 @@ pub fn status() -> Value {
 }
 
 /// 电脑端「重新生成」：换码并踢掉已连设备。
-pub fn regenerate() -> Value {
-    let pairing = shared();
-    let mut guard = pairing.lock().unwrap();
-    guard.regen();
-    json!({ "ok": true, "code": guard.code, "remaining_secs": guard.code_remaining() })
+pub async fn regenerate() -> Value {
+    let (code, remaining) = {
+        let pairing = shared();
+        let mut guard = pairing.lock().unwrap();
+        guard.regen();
+        (guard.code.clone(), guard.code_remaining())
+    };
+    save_pairing(None, None).await;
+    json!({ "ok": true, "code": code, "remaining_secs": remaining })
 }
 
 /// 电脑端「踢掉设备」：只清 token，码保持不动（方便同一台手机重连）。
-pub fn kick() -> Value {
-    let pairing = shared();
-    let mut guard = pairing.lock().unwrap();
-    guard.token = None;
-    guard.remote = None;
+pub async fn kick() -> Value {
+    {
+        let pairing = shared();
+        let mut guard = pairing.lock().unwrap();
+        guard.token = None;
+        guard.remote = None;
+    }
+    save_pairing(None, None).await;
     json!({ "ok": true })
 }
 
@@ -153,12 +160,55 @@ fn shared() -> Arc<Mutex<Pairing>> {
         .clone()
 }
 
+/// 把配对结果写进 `library.db`（失败只打日志 —— 存不下不该影响本次配对）。
+async fn save_pairing(token: Option<&str>, remote: Option<&str>) {
+    let Ok(pool) = crate::db::library_pool().await else {
+        eprintln!("[mobile] 配对状态没存下来（库打不开）");
+        return;
+    };
+    let t = token.unwrap_or("");
+    let r = remote.unwrap_or("");
+    if let Err(e) = crate::db::set_config(&pool, CFG_TOKEN, t).await {
+        eprintln!("[mobile] 存 token 失败：{e}");
+    }
+    if let Err(e) = crate::db::set_config(&pool, CFG_REMOTE, r).await {
+        eprintln!("[mobile] 存设备信息失败：{e}");
+    }
+}
+
+/// 启动时恢复上次的配对（有就恢复，并把当前码作废 —— 免得界面显示一个假有效的码）。
+async fn restore_pairing() {
+    let Ok(pool) = crate::db::library_pool().await else {
+        return;
+    };
+    let tok = crate::db::get_config(&pool, CFG_TOKEN)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    if tok.trim().is_empty() {
+        return;
+    }
+    let rem = crate::db::get_config(&pool, CFG_REMOTE)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let pairing = shared();
+    let mut guard = pairing.lock().unwrap();
+    guard.token = Some(tok.trim().to_string());
+    guard.remote = if rem.trim().is_empty() {
+        None
+    } else {
+        Some(rem)
+    };
+    // 已经配过对了，这一枚码就不该再能用
+    guard.fails = MAX_FAILS;
+    eprintln!("[mobile] 已恢复上次的配对，手机不用重新输码");
+}
+
 /// 路由表（抽出来是为了测试：测试用随机端口起一份，不碰真实端口）。
 pub(crate) fn router() -> Router {
-    let state = AppState {
-        pairing: shared(),
-        bound: format!("127.0.0.1:{PORT}"),
-    };
     Router::new()
         .route("/m", get(page))
         .route("/m/", get(page))
@@ -167,11 +217,12 @@ pub(crate) fn router() -> Router {
         .route("/m/api/stories", get(stories))
         .route("/m/api/story/{id}/nodes", get(story_nodes))
         .route("/m/api/story/{id}/node/{nid}/messages", get(node_messages))
-        .with_state(state)
 }
 
 /// 启动 HTTP 服务（后台 task，失败只打日志、不影响桌面正常用）。
 pub async fn start() {
+    // 先恢复上次配对：重启后手机不该被迫重输码
+    restore_pairing().await;
     let app = router();
 
     // 2026-12-01：绑 0.0.0.0 —— 手机要能从局域网连进来。
@@ -223,7 +274,7 @@ async fn health() -> impl IntoResponse {
 /// 配对：`{"code":"123456"}` → 成功给 token。
 ///
 /// 已配对过 → 403（用户定的"锁定"：不给第二次机会，除非电脑重新生成）。
-async fn pair(State(st): State<AppState>, body: Bytes) -> Response {
+async fn pair(body: Bytes) -> Response {
     let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     let given = body
         .get("code")
@@ -263,23 +314,17 @@ async fn pair(State(st): State<AppState>, body: Bytes) -> Response {
 
     // 成功：发 token、记下设备
     let token = uuid::Uuid::new_v4().to_string();
+    let remote = format!("已配对 · {}", now_label());
     guard.token = Some(token.clone());
-    guard.remote = Some(format!("已配对 · {}", now_label()));
+    guard.remote = Some(remote.clone());
+    drop(guard);
+    // 持久化丢给后台任务：`std::sync::MutexGuard` 和 `await` 不能共存（future 会不是 Send），
+    // 而"存不存得下"本来就不该阻塞这次配对响应。
+    let (t, r) = (token.clone(), remote.clone());
+    tokio::spawn(async move {
+        save_pairing(Some(&t), Some(&r)).await;
+    });
     (StatusCode::OK, Json(json!({ "ok": true, "token": token }))).into_response()
-}
-
-/// 校验 token：`X-Token` 头（或 `token` 查询参数，方便用浏览器直接点）。
-fn token_ok(headers: &HeaderMap, st: &AppState) -> bool {
-    let pairing = shared();
-    let guard = pairing.lock().unwrap();
-    let Some(expected) = guard.token.as_ref() else {
-        return false;
-    };
-    headers
-        .get("x-token")
-        .and_then(|v| v.to_str().ok())
-        .map(|got| got == expected)
-        .unwrap_or(false)
 }
 
 fn unauthorized() -> Response {
@@ -291,8 +336,8 @@ fn unauthorized() -> Response {
 }
 
 /// 故事列表（只读，要 token）。
-async fn stories(State(st): State<AppState>, headers: HeaderMap) -> Response {
-    if !token_ok(&headers, &st) {
+async fn stories(headers: HeaderMap) -> Response {
+    if !token_ok_global(&headers) {
         return unauthorized();
     }
     let pool = match crate::db::library_pool().await {
@@ -416,14 +461,14 @@ pub fn mobile_status() -> serde_json::Value {
 
 /// 重新生成码：换码并**踢掉已连设备**（用户点这个就是要换手机）。
 #[tauri::command]
-pub fn mobile_regenerate() -> serde_json::Value {
-    regenerate()
+pub async fn mobile_regenerate() -> serde_json::Value {
+    regenerate().await
 }
 
 /// 只踢设备、保留当前码（同一台手机重连时用）。
 #[tauri::command]
-pub fn mobile_kick() -> serde_json::Value {
-    kick()
+pub async fn mobile_kick() -> serde_json::Value {
+    kick().await
 }
 #[cfg(test)]
 mod tests {
