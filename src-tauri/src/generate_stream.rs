@@ -1560,6 +1560,7 @@ pub async fn generate_reply_streaming(
                 if first_token_ms == 0 {
                     first_token_ms = t_begin.elapsed().as_millis() as i64;
                 }
+                crate::gen_bus::push_delta(request_id, &delta);
                 let _ = app.emit(
                     "chat-token",
                     serde_json::json!({"requestId": request_id, "delta": delta}),
@@ -1580,6 +1581,7 @@ pub async fn generate_reply_streaming(
             if first_token_ms == 0 {
                 first_token_ms = t_begin.elapsed().as_millis() as i64;
             }
+            crate::gen_bus::push_delta(request_id, &delta);
             let _ = app.emit(
                 "chat-token",
                 serde_json::json!({"requestId": request_id, "delta": delta}),
@@ -1625,11 +1627,13 @@ pub async fn generate_reply_streaming(
             }
         }
         if cancelled {
+            crate::gen_bus::abort(request_id);
             let _ = app.emit(
                 "chat-cancelled",
                 serde_json::json!({"requestId": request_id, "detail": why, "partial": partial}),
             );
         } else {
+            crate::gen_bus::fail(request_id, &why);
             let _ = app.emit(
                 "chat-error",
                 serde_json::json!({"requestId": request_id, "detail": why, "partial": partial}),
@@ -1858,6 +1862,8 @@ pub async fn generate_reply_streaming(
         }
     }
 
+    // 手机端的 SSE 靠这条知道"落地了"，message_id 是刚写进 messages 的那一行
+    crate::gen_bus::finish(request_id, msg_id);
     let _ = app.emit(
         "chat-done",
         serde_json::json!({"requestId": request_id, "content": full}),

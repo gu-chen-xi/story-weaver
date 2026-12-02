@@ -170,35 +170,70 @@ pub fn try_begin(origin: Origin, request_id: &str) -> Result<(), Reject> {
 }
 
 /// 推一段增量（生成器每收到一个 chunk 调一次）。
-pub fn push_delta(text: &str) {
+///
+/// **要带 `request_id`**：手机打断桌面之后，桌面的流还在把尾部 chunk 吐完 ——
+/// 那些不该再推给手机（手机会看到"串台"的半个句子）。
+pub fn push_delta(request_id: &str, text: &str) {
+    if !is_mine(request_id) {
+        return;
+    }
     let _ = tx().send(Event::Delta {
         text: text.to_string(),
     });
 }
 
-/// 正常结束：清状态 + 广播落地后的消息 id。
-pub fn finish(message_id: i64) {
-    {
-        let mut g = state().lock().unwrap_or_else(|e| e.into_inner());
+/// 我还握着这份生成吗（没被手机接管、也没结束）。
+fn is_mine(request_id: &str) -> bool {
+    let g = state().lock().unwrap_or_else(|e| e.into_inner());
+    g.as_ref()
+        .map(|c| c.request_id == request_id)
+        .unwrap_or(false)
+}
+
+/// 清状态：**只有"我还是当前那份"才清**。
+///
+/// 返回 true 表示确实由我清掉了；false 表示我已被接管（手机打断了桌面），
+/// 这时**什么都不能广播** —— 否则手机会收到一个属于桌面那次的 `done`。
+fn release(request_id: &str) -> bool {
+    let mut g = state().lock().unwrap_or_else(|e| e.into_inner());
+    let mine = g
+        .as_ref()
+        .map(|c| c.request_id == request_id)
+        .unwrap_or(false);
+    if mine {
         *g = None;
+    }
+    mine
+}
+
+/// 正常结束：清状态 + 广播落地后的消息 id。
+pub fn finish(request_id: &str, message_id: i64) {
+    if !release(request_id) {
+        return;
     }
     let _ = tx().send(Event::Done { message_id });
 }
 
-/// 非正常结束（取消 / 失败）：清状态 + 广播原因。
-pub fn abort(reason: Origin) {
-    {
-        let mut g = state().lock().unwrap_or_else(|e| e.into_inner());
-        *g = None;
+/// 非正常结束（取消 / 失败）：清状态 + 广播原因（reason = 谁发起的这次生成）。
+pub fn abort(request_id: &str) {
+    let mut g = state().lock().unwrap_or_else(|e| e.into_inner());
+    let mine = g
+        .as_ref()
+        .map(|c| c.request_id == request_id)
+        .unwrap_or(false);
+    if !mine {
+        return;
     }
+    let reason = g.as_ref().map(|c| c.origin).unwrap_or(Origin::Desktop);
+    *g = None;
+    drop(g);
     let _ = tx().send(Event::Cancel { reason });
 }
 
 /// 失败：清状态 + 广播错误。
-pub fn fail(message: &str) {
-    {
-        let mut g = state().lock().unwrap_or_else(|e| e.into_inner());
-        *g = None;
+pub fn fail(request_id: &str, message: &str) {
+    if !release(request_id) {
+        return;
     }
     let _ = tx().send(Event::Error {
         message: message.to_string(),
@@ -272,19 +307,43 @@ mod tests {
         clear();
     }
 
+    /// 手机打断桌面之后，桌面那次的收尾（finish/abort/push_delta）**不能**影响手机的状态。
+    /// 这是最容易写错的地方：状态被清掉 → 手机上"正在生成"突然消失，或者收到别人的 done。
+    #[tokio::test]
+    async fn takeover_ignores_stale_finish() {
+        let _g = guard();
+        clear();
+        let mut rx = subscribe();
+        assert!(try_begin(Origin::Desktop, "t-d6").is_ok(), "桌面先开始");
+        assert!(try_begin(Origin::Phone, "t-p6").is_ok(), "手机打断");
+        // 桌面那次迟到的收尾：应当被忽略
+        finish("t-d6", 999);
+        abort("t-d6");
+        push_delta("t-d6", "桌面的尾巴");
+        // 状态必须还是手机那次
+        assert_eq!(
+            running(),
+            Some((Origin::Phone, "t-p6".to_string())),
+            "手机的状态不能被桌面的收尾清掉"
+        );
+        // 手机自己的收尾才生效
+        finish("t-p6", 1000);
+        assert_eq!(running(), None);
+        clear();
+    }
     #[tokio::test]
     async fn delta_reaches_subscriber() {
         let _g = guard();
         clear();
         let mut rx = subscribe();
         assert!(try_begin(Origin::Phone, "t-p5").is_ok());
-        push_delta("你好");
+        push_delta("t-p5", "你好");
         // 第一条应该是 start
         let e1 = rx.recv().await.expect("应收到 start");
         assert_eq!(e1.name(), "start");
         let e2 = rx.recv().await.expect("应收到 delta");
         assert_eq!(e2.name(), "delta");
-        finish(7);
+        finish("t-p5", 7);
         let e3 = rx.recv().await.expect("应收到 done");
         assert_eq!(e3.name(), "done");
         assert_eq!(running().map(|(o, _)| o), None, "结束后不该还占着");
