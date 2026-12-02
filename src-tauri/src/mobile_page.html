@@ -280,7 +280,7 @@ function renderAssistantBody(container, text) {
     const div = document.createElement('div');
     if (/^\[[^\]]+\]/.test(line)) {
       div.className = 'line-dialog';
-      const m = line.match(/^\[([^\]]+)\](/);
+      const m = line.match(/^\[([^\]]+)\]/);
       const sp = document.createElement('span');
       sp.className = 'speaker';
       sp.textContent = m[1];
