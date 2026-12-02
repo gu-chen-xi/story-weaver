@@ -16,6 +16,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useRef } from "react";
 import { DIRECTOR_TAG } from "../constants";
 import { expectedError, reportError } from "../lib/errors";
 import { findSensitive, sanitizeStream } from "../lib/sensitive";
@@ -97,11 +98,13 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
     reloadDirectorCosts, tod,
   } = deps;
 
-  const sendMessage = async () => {
-    if (!currentStory || !node || !input.trim()) return;
+  const sendMessage = async (overrideText?: string) => {
+    // `overrideText` 是手机端递过来的话（那边没有 input state，2026-12-02）
+    const rawText = (overrideText ?? input).trim();
+    if (!currentStory || !node || !rawText) return;
     // **正在生成中不允许再发**（《现状说明》5.3：连点两次会并发两条流 → 正文串行/重复）
     if (genRequestRef.current) { setMsg("⚠ 正在生成中，请等它结束，或点「⏹ 停止」"); return; }
-    const text = input.trim();
+    const text = rawText;
     // 输入侧**硬拦**（2026-11-01 用户定：不允许辱骂 AI 或角色）。
     // 匹配走 lib/sensitive 的归一化版本 → "傻b""傻 逼""ＣＮＭ" 这类变体也拦得住。
     if (sensitiveFilter) {
@@ -342,6 +345,27 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       setMsg(reportError("停止生成", e, { silent: true }));
     }
   };
+
+  // 手机端递过来的消息（feat/ios-remote，2026-12-02）。
+  //
+  // 服务端收到手机的 POST 后**不自己生成**，而是 emit 一条 `mobile-send`，
+  // 由这里复用**整条现有链路**去发（敏感词过滤、#标签、@聚焦、导演指令、生成、写库、关系分析）。
+  // 这样手机上发的话和桌面上发的话走的是同一套逻辑，参数也不可能传错。
+  const sendRef = useRef(sendMessage);
+  sendRef.current = sendMessage;
+  useEffect(() => {
+    let alive = true;
+    let un: (() => void) | undefined;
+    void listen<{ text: string }>("mobile-send", (e) => {
+      if (alive) void sendRef.current(e.payload.text);
+    }).then((f) => {
+      un = f;
+    });
+    return () => {
+      alive = false;
+      un?.();
+    };
+  }, []);
 
   return { sendMessage, stopGeneration };
 }

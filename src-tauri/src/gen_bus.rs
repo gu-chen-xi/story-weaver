@@ -50,22 +50,11 @@ impl Origin {
 /// 广播出去的事件。字段名要和设计文档 §3.1 对齐（手机端按这些名字解）。
 #[derive(Clone, Debug)]
 pub enum Event {
-    Start {
-        origin: Origin,
-        request_id: String,
-    },
-    Delta {
-        text: String,
-    },
-    Done {
-        message_id: i64,
-    },
-    Cancel {
-        reason: Origin,
-    },
-    Error {
-        message: String,
-    },
+    Start { origin: Origin, request_id: String },
+    Delta { text: String },
+    Done { message_id: i64 },
+    Cancel { reason: Origin },
+    Error { message: String },
 }
 
 impl Event {
@@ -87,7 +76,9 @@ impl Event {
                 serde_json::json!({ "origin": origin, "requestId": request_id }).to_string()
             }
             Event::Delta { text } => serde_json::json!({ "text": text }).to_string(),
-            Event::Done { message_id } => serde_json::json!({ "messageId": message_id }).to_string(),
+            Event::Done { message_id } => {
+                serde_json::json!({ "messageId": message_id }).to_string()
+            }
             Event::Cancel { reason } => serde_json::json!({ "reason": reason }).to_string(),
             Event::Error { message } => serde_json::json!({ "message": message }).to_string(),
         }

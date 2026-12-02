@@ -19,6 +19,25 @@ mod foreshadow;
 #[cfg(test)]
 mod frontend_guard;
 mod gen_bus;
+
+/// 全局 `AppHandle`（`feat/ios-remote`，2026-12-02）。
+///
+/// 为什么需要：手机发消息时**不由服务端自己生成**，而是交给桌面 WebView 去调
+/// 现有生成命令 —— 那样 15 个参数（扮演谁、篇幅、约束…）全都现成，不会传错。
+/// 服务端只是"把话递过去"，所以要有一条通道能拿到 app handle 去 emit 事件。
+///
+/// 注意：`static` 必须写在**模块作用域**。原先 `app_handle()` 与 `set_app_handle()`
+/// 各自在函数体内声明了一个同名 `static A` —— 那是**两个不同的 OnceLock**：
+/// 写的往里塞，读的永远是空，手机发消息恒返回 503「电脑上的软件没在运行」。
+static APP_HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+pub fn app_handle() -> Option<&'static tauri::AppHandle> {
+    APP_HANDLE.get()
+}
+
+fn set_app_handle(app: &tauri::AppHandle) {
+    let _ = APP_HANDLE.set(app.clone());
+}
 mod gen_cancel;
 mod generate_stream;
 mod generator;
@@ -2908,6 +2927,9 @@ pub fn run() {
             };
             app.manage(pool.clone());
             trace("数据库就绪，即将进入事件循环（窗口随后创建）");
+
+            // 手机端要能"把消息递给前端执行"，所以这里存一份 app handle
+            set_app_handle(app.handle());
 
             // 手机端远程访问（feat/ios-remote，2026-12-01）：只读 HTTP 服务。
             // **后台 task**，启动失败（端口被占 / 环境不支持）只打日志，绝不影响桌面主流程。

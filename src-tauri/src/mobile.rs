@@ -25,13 +25,16 @@
 use axum::body::Bytes;
 use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use futures_util::stream::{self, StreamExt};
 use serde_json::{json, Value};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tauri::Emitter;
 
 /// 手机页（内联 HTML，零构建 —— 不跟桌面那 36 个页面共用前端）
 const PAGE: &str = include_str!("mobile_page.html");
@@ -222,6 +225,9 @@ pub(crate) fn router() -> Router {
         .route("/m/api/stories", get(stories))
         .route("/m/api/story/{id}/nodes", get(story_nodes))
         .route("/m/api/story/{id}/node/{nid}/messages", get(node_messages))
+        .route("/m/api/events", get(events))
+        .route("/m/api/story/{id}/node/{nid}/send", post(send_message))
+        .route("/m/api/cancel", post(cancel_gen))
 }
 
 /// 启动 HTTP 服务（后台 task，失败只打日志、不影响桌面正常用）。
@@ -444,6 +450,141 @@ async fn node_messages(headers: HeaderMap, Path((id, nid)): Path<(String, i64)>)
         )
             .into_response(),
     }
+}
+
+// ===== 生成：SSE + 发送 + 取消（feat/ios-remote，2026-12-02） =====
+
+/// 手机订阅生成事件（SSE）。连上先收一条 `hello` 报状态，之后是增量。
+///
+/// 注意：广播**没有历史** —— 订阅之前推过的 delta 收不到。这正是设计文档 §4 时刻 C 要的
+/// 「刚连上时电脑正在生成，就只看最终结果」。
+async fn events(
+    headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String, String>>,
+) -> Response {
+    // EventSource 不能自定义 header，所以 SSE 允许 `?token=` 传（同一个 token，只是换了个位置）
+    let by_query = q.get("token").map(|v| token_ok_value(v)).unwrap_or(false);
+    if !token_ok_global(&headers) && !by_query {
+        return unauthorized();
+    }
+    let hello = match crate::gen_bus::running() {
+        Some((origin, _)) => serde_json::json!({ "state": "running", "origin": origin }),
+        None => serde_json::json!({ "state": "idle" }),
+    };
+    let first = stream::once(async move {
+        Ok::<_, std::convert::Infallible>(
+            SseEvent::default().event("hello").data(hello.to_string()),
+        )
+    });
+    let rx = crate::gen_bus::subscribe();
+    let rest = stream::unfold(rx, |mut rx| async move {
+        loop {
+            match rx.recv().await {
+                Ok(ev) => {
+                    return Some((
+                        Ok::<_, std::convert::Infallible>(
+                            SseEvent::default().event(ev.name()).data(ev.payload()),
+                        ),
+                        rx,
+                    ))
+                }
+                // 订阅者跟不上时丢帧继续（宁可少几帧，也别断流）
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(_) => return None,
+            }
+        }
+    });
+    Sse::new(first.chain(rest))
+        .keep_alive(KeepAlive::default())
+        .into_response()
+}
+
+/// 手机发一条消息。
+///
+/// **不由服务端生成**，而是把话递给桌面 WebView 去调现有生成命令 ——
+/// 那样扮演谁 / 篇幅 / 约束这些参数全都现成，不会传错。
+async fn send_message(
+    headers: HeaderMap,
+    Path((id, nid)): Path<(String, i64)>,
+    body: Bytes,
+) -> Response {
+    if !token_ok_global(&headers) {
+        return unauthorized();
+    }
+    let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    let text = body
+        .get("text")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if text.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": "消息不能为空" })),
+        )
+            .into_response();
+    }
+
+    let request_id = uuid::Uuid::new_v4().to_string();
+    // 并发裁决：手机正在生成时，这里会拿到 PhoneBusy
+    if let Err(rej) = crate::gen_bus::try_begin(crate::gen_bus::Origin::Phone, &request_id) {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({ "ok": false, "error": rej.message() })),
+        )
+            .into_response();
+    }
+
+    let Some(app) = crate::app_handle() else {
+        crate::gen_bus::abort(&request_id);
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "ok": false, "error": "电脑上的软件没在运行" })),
+        )
+            .into_response();
+    };
+    let payload = json!({
+        "storyId": id,
+        "nodeId": nid,
+        "text": text,
+        "requestId": request_id,
+    });
+    if let Err(e) = app.emit("mobile-send", payload) {
+        crate::gen_bus::abort(&request_id);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": format!("交给桌面失败：{e}") })),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "requestId": request_id })),
+    )
+        .into_response()
+}
+
+/// 手机点「停止」。桌面那边本来就能停，这里只是让手机也能停。
+async fn cancel_gen(headers: HeaderMap, body: Bytes) -> Response {
+    if !token_ok_global(&headers) {
+        return unauthorized();
+    }
+    let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    let rid = body
+        .get("requestId")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let ok = crate::gen_cancel::cancel(&rid);
+    Json(json!({ "ok": true, "cancelled": ok })).into_response()
+}
+
+/// 按"给定的 token 值"校验（SSE 用 query 传，因为 `EventSource` 不能带 header）。
+fn token_ok_value(given: &str) -> bool {
+    let pairing = shared();
+    let guard = pairing.lock().unwrap();
+    guard.token.as_ref().map(|t| t == given).unwrap_or(false)
 }
 
 /// token 校验（不依赖 `AppState`，因为状态在全局唯一一份）。

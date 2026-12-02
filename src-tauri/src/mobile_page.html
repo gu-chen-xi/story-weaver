@@ -86,6 +86,32 @@
   .line-inner { color: #c9a7d8; font-style: italic; }
   .speaker { color: var(--accent); font-weight: 700; }
   .tod { font-size: 10.5px; color: var(--text3); margin: 0 0 10px; text-align: center; }
+
+  /* 输入区（固定在底部） */
+  #composer {
+    position: sticky; bottom: 0; display: flex; gap: 8px; align-items: flex-end;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(22,24,29,.96); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line);
+  }
+  #input {
+    flex: 1; resize: none; max-height: 120px; min-height: 38px; padding: 9px 12px;
+    border-radius: 10px; border: 1px solid var(--line); background: var(--fill);
+    color: var(--text1); font: inherit; font-size: 14px; line-height: 1.5; outline: none;
+  }
+  #input:focus { border-color: rgba(255,122,24,.55); }
+  #sendBtn, #stopBtn {
+    flex: none; height: 38px; padding: 0 16px; border-radius: 10px; border: none;
+    font-size: 13.5px; font-weight: 700; cursor: pointer;
+  }
+  #sendBtn { background: linear-gradient(135deg,#FF7A18,#ff9a45); color: var(--on-accent); }
+  #sendBtn:disabled { opacity: .45; }
+  #stopBtn { background: rgba(240,85,77,.16); color: #ff8c85; border: 1px solid rgba(240,85,77,.4); }
+  /* 顶部横幅（断线等） */
+  #banner {
+    display: none; padding: 8px 14px; font-size: 12px; text-align: center;
+    background: rgba(240,85,77,.14); color: #ff8c85; border-bottom: 1px solid rgba(240,85,77,.35);
+  }
 </style>
 </head>
 <body>
@@ -95,6 +121,7 @@
   <h1 id="title">织梦机 · 手机端</h1>
   <span class="sub" id="ver">只读</span>
 </header>
+<div id="banner"></div>
 
 <main>
   <section id="pair">
@@ -122,6 +149,13 @@
     <div id="msgList" class="empty">正在读取…</div>
   </section>
 </main>
+
+<!-- 输入区：只在消息页显示。生成在**电脑**上跑，这里只负责发话和渲染 -->
+<div id="composer" style="display:none">
+  <textarea id="input" rows="1" placeholder="说点什么…"></textarea>
+  <button id="sendBtn" title="发送">发送</button>
+  <button id="stopBtn" class="danger" style="display:none" title="停止生成">停止</button>
+</div>
 
 <script>
 const TOKEN_KEY = 'sw_mobile_token';
@@ -184,6 +218,7 @@ $('pairBtn').addEventListener('click', async () => {
     token = j.token;
     localStorage.setItem(TOKEN_KEY, token);
     await goStories();
+    maybeNotice();
   } catch (e) {
     $('pairMsg').textContent = '连不上电脑：' + e.message;
   } finally {
@@ -300,6 +335,30 @@ function renderAssistantBody(container, text) {
   }
 }
 
+/** 把一批消息渲染出来（首次进入和生成结束后重拉都走这里）。 */
+function renderMessages(msgs) {
+  const list = $('msgList');
+  if (!msgs.length) { list.className = 'empty'; list.textContent = '这一天还没有对话。'; return; }
+  list.className = '';
+  list.textContent = '';
+  let lastTod = '';
+  for (const m of msgs) {
+    if (m.tod && m.tod !== lastTod) {
+      lastTod = m.tod;
+      const t = document.createElement('div'); t.className = 'tod'; t.textContent = m.tod;
+      list.appendChild(t);
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + (m.role === 'user' ? 'user' : 'assistant');
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if (m.role === 'user') { bubble.textContent = m.content; }
+    else { renderAssistantBody(bubble, m.content); }
+    wrap.appendChild(bubble);
+    list.appendChild(wrap);
+  }
+  window.scrollTo(0, document.body.scrollHeight);
+}
 async function goMessages(storyId, nodeId, label, storyTitle) {
   showOnly('view-messages');
   setBack(true);
@@ -310,38 +369,169 @@ async function goMessages(storyId, nodeId, label, storyTitle) {
   list.textContent = '正在读取…';
   try {
     const d = await api('/m/api/story/' + encodeURIComponent(storyId) + '/node/' + nodeId + '/messages');
-    const msgs = d.messages || [];
-    if (!msgs.length) { list.textContent = '这一天还没有对话。'; return; }
-    list.className = '';
-    list.textContent = '';
-    let lastTod = '';
-    for (const m of msgs) {
-      // 时段变了插一个小标（早/午/晚）
-      if (m.tod && m.tod !== lastTod) {
-        lastTod = m.tod;
-        const t = document.createElement('div'); t.className = 'tod'; t.textContent = m.tod;
-        list.appendChild(t);
-      }
-      const wrap = document.createElement('div');
-      wrap.className = 'msg ' + (m.role === 'user' ? 'user' : 'assistant');
-      const bubble = document.createElement('div');
-      bubble.className = 'bubble';
-      if (m.role === 'user') {
-        bubble.textContent = m.content;
-      } else {
-        renderAssistantBody(bubble, m.content);
-      }
-      wrap.appendChild(bubble);
-      list.appendChild(wrap);
-    }
-    // 进到消息页时直接滚到最新一条
-    window.scrollTo(0, document.body.scrollHeight);
+    renderMessages(d.messages || []);
+    // 进到消息页：显示输入区、连上实时事件（生成在电脑上跑，这边只渲染）
+    showComposer();
+    connectEvents();
   } catch (e) {
     list.className = 'err';
     list.textContent = '读取失败：' + e.message;
   }
 }
 
+/** 首次配对成功后弹一次：生成在电脑上跑，桌面软件不能关（用户定的文案）。 */
+function maybeNotice() {
+  if (localStorage.getItem('sw_mobile_notice')) return;
+  localStorage.setItem('sw_mobile_notice', '1');
+  setTimeout(() => {
+    alert('电脑上的软件请不要关闭 —— 关闭了就不能正常运行，顶多点击「最小化」。');
+  }, 300);
+}
+// ---------- 生成（SSE） ----------
+// 生成在**电脑**上跑；这里只负责发话、渲染流、和停止。
+let es = null;
+let streamingBubble = null;
+let currentRequestId = null;
+let sendTimer = null;
+
+function setBanner(text) {
+  const b = $('banner');
+  if (!b) return;
+  if (text) { b.textContent = text; b.style.display = 'block'; } else { b.style.display = 'none'; b.textContent = ''; }
+}
+
+function setBusy(on, who) {
+  $('sendBtn').style.display = on ? 'none' : 'block';
+  $('stopBtn').style.display = on ? 'block' : 'none';
+  // 输入框**不禁用** —— 生成时还能继续打字（只是发不出去）
+  if (on) { setBanner((who || '电脑') + '正在生成…'); } else { setBanner(''); }
+}
+
+function hideComposer() {
+  $('composer').style.display = 'none';
+  if (es) { es.close(); es = null; }
+  setBusy(false);
+}
+
+function showComposer() {
+  $('composer').style.display = 'flex';
+}
+
+function connectEvents() {
+  if (es || !token) return;
+  // EventSource 不能带 header → token 走 query（服务端两种都认）
+  es = new EventSource('/m/api/events?token=' + encodeURIComponent(token));
+  es.onopen = () => setBanner('');
+  es.addEventListener('hello', (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      if (d.state === 'running') setBusy(true, d.origin === 'phone' ? '手机' : '电脑');
+    } catch (_) { expectedNoop(); }
+  });
+  es.addEventListener('start', (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      setBusy(true, d.origin === 'phone' ? '手机' : '电脑');
+    } catch (_) { expectedNoop(); }
+    if (sendTimer) { clearTimeout(sendTimer); sendTimer = null; }
+    streamingBubble = null;
+  });
+  es.addEventListener('delta', (e) => {
+    let d;
+    try { d = JSON.parse(e.data); } catch (_) { return; }
+    if (!streamingBubble) {
+      const wrap = document.createElement('div');
+      wrap.className = 'msg assistant';
+      streamingBubble = document.createElement('div');
+      streamingBubble.className = 'bubble';
+      wrap.appendChild(streamingBubble);
+      $('msgList').appendChild(wrap);
+    }
+    streamingBubble.textContent += d.text;
+    window.scrollTo(0, document.body.scrollHeight);
+  });
+  es.addEventListener('done', () => {
+    setBusy(false);
+    streamingBubble = null;
+    currentRequestId = null;
+    void reloadMessages();
+  });
+  es.addEventListener('cancel', () => {
+    setBusy(false);
+    streamingBubble = null;
+    currentRequestId = null;
+    void reloadMessages();
+  });
+  es.addEventListener('error', (e) => {
+    // EventSource 的网络错误也会走 error；有 data 才是服务端的"生成出错"
+    if (e && e.data) {
+      setBusy(false);
+      streamingBubble = null;
+      setBanner('生成出错');
+      return;
+    }
+    setBanner('已断开 · 确认电脑上的软件还在运行');
+  });
+}
+
+function expectedNoop() { /* 解析失败只是丢一条事件，不值得打扰用户 */ }
+
+/** 乐观渲染：自己说的话立即出现，不等生成 */
+function appendUserBubble(text) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg user';
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  b.textContent = text;
+  wrap.appendChild(b);
+  $('msgList').appendChild(wrap);
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+$('sendBtn').addEventListener('click', async () => {
+  const text = ($('input').value || '').trim();
+  if (!text || !where.storyId || !where.nodeId) return;
+  $('input').value = '';
+  appendUserBubble(text);
+  try {
+    const r = await fetch('/m/api/story/' + encodeURIComponent(where.storyId) + '/node/' + where.nodeId + '/send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Token': token },
+      body: JSON.stringify({ text }),
+    });
+    const j = await r.json();
+    if (!j.ok) { setBanner(j.error || '发送失败'); return; }
+    currentRequestId = j.requestId;
+    // 20 秒还没等到 start，说明桌面没接住（窗口关了 / 卡了）
+    sendTimer = setTimeout(() => setBanner('电脑没响应 · 确认软件还在运行'), 20000);
+  } catch (e) {
+    setBanner('发送失败：' + e.message);
+  }
+});
+
+$('stopBtn').addEventListener('click', async () => {
+  if (!currentRequestId) return;
+  try {
+    await fetch('/m/api/cancel', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Token': token },
+      body: JSON.stringify({ requestId: currentRequestId }),
+    });
+  } catch (e) {
+    setBanner('停止失败：' + e.message);
+  }
+});
+
+/** 生成结束后整份重拉（手机只做渲染，真相在电脑） */
+async function reloadMessages() {
+  if (!where.storyId || !where.nodeId) return;
+  try {
+    const d = await api('/m/api/story/' + encodeURIComponent(where.storyId) + '/node/' + where.nodeId + '/messages');
+    renderMessages(d.messages || []);
+  } catch (e) {
+    setBanner('刷新失败：' + e.message);
+  }
+}
 // ---------- 启动 ----------
 (async () => {
   try {
