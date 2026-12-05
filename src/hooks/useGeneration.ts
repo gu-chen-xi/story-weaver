@@ -98,12 +98,43 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
     reloadDirectorCosts, tod,
   } = deps;
 
-  const sendMessage = async (overrideText?: string) => {
-    // `overrideText` 是手机端递过来的话（那边没有 input state，2026-12-02）
+  /** 手机转发过来的那条请求，桌面这次**没接**（敏感词被拦 / 没打开故事 …）时，
+   *  必须把生成总线上那条登记放掉 —— 否则手机会永远卡在"正在生成"，再发永远 409（E-UI-38）。 */
+  const releaseForwarded = async (requestId?: string) => {
+    if (!requestId) return;
+    try {
+      await invoke<boolean>("cancel_generation", { requestId });
+    } catch (e) {
+      // 意图：放不掉也不该再抛 —— 桌面已经给过提示，后端 8 秒兜底还会再收一次
+      expectedError("释放手机转发的那条生成登记失败（不影响桌面，后端会兜底）", e);
+    }
+  };
+
+  /** 手机插进来时等桌面这次收尾（Rust 侧已经把它标记取消）。
+   *  最多等 2 秒，等不到就接着开 —— 按设计「手机赢」，不能让手机一直干等。 */
+  const waitDesktopIdle = async (ms = 2000) => {
+    const until = Date.now() + ms;
+    while (genRequestRef.current && Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  };
+
+  const sendMessage = async (overrideText?: string, overrideRequestId?: string) => {
+    // 两个 override 都是手机端递过来的（那边没有 input state，也**没有**自己的 requestId）。
+    // `overrideRequestId` 必须一路沿用下去 —— 手机的 SSE / 停止按钮都对着它（E-UI-38）。
+    const forwarded = !!overrideRequestId;
     const rawText = (overrideText ?? input).trim();
-    if (!currentStory || !node || !rawText) return;
+    if (!currentStory || !node || !rawText) {
+      await releaseForwarded(overrideRequestId);
+      return;
+    }
     // **正在生成中不允许再发**（《现状说明》5.3：连点两次会并发两条流 → 正文串行/重复）
-    if (genRequestRef.current) { setMsg("⚠ 正在生成中，请等它结束，或点「⏹ 停止」"); return; }
+    if (genRequestRef.current) {
+      if (!forwarded) { setMsg("⚠ 正在生成中，请等它结束，或点「⏹ 停止」"); return; }
+      // 手机赢（设计 §2）：Rust 侧已经把桌面这次标记取消，等它收尾再开新的一条，
+      // 不然两条的 finally / 撤回逻辑会互相踩。
+      await waitDesktopIdle();
+    }
     const text = rawText;
     // 输入侧**硬拦**（2026-11-01 用户定：不允许辱骂 AI 或角色）。
     // 匹配走 lib/sensitive 的归一化版本 → "傻b""傻 逼""ＣＮＭ" 这类变体也拦得住。
@@ -111,6 +142,7 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       const hit = findSensitive(text);
       if (hit) {
         setMsg(`🛡 这条消息里有辱骂词「${hit.word}」，已拦截 —— 请不要辱骂 AI 或角色`);
+        await releaseForwarded(overrideRequestId);
         return;
       }
     }
@@ -126,14 +158,19 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
     const stripped = tags ? text.replace(tagRe, "").replace(/\s+/g, " ").trim() : text;
     const focus = text.match(/@([^\s@，。、！？]+)/)?.[1] || "";
     // 指令在正文之前，用空行分隔（后端按同一前缀解析并剥离）
-    const content = pendingDirectors.length > 0
+    // 手机发来的话**不挂桌面排着的导演指令**，也不清桌面的输入框草稿 ——
+    // 那些都是桌面用户正在用的东西，被手机顺手用掉/清掉会很莫名其妙。
+    const content = !forwarded && pendingDirectors.length > 0
       ? `${DIRECTOR_TAG}${pendingDirectors.join("\n")}${stripped ? "\n\n" + stripped : ""}`
       : stripped;
-    setInput("");
-    if (pendingDirectors.length > 0) updateDirectors([]);   // 一次性：发完即清空待发列表
+    if (!forwarded) {
+      setInput("");
+      if (pendingDirectors.length > 0) updateDirectors([]);   // 一次性：发完即清空待发列表
+    }
 
-    // 声明在 try 之外：catch 里要用它撤掉"孤儿用户消息"
+    // 声明在 try 之外：catch / finally 里要用它（finally 只清"自己这条"的状态）
     let userMsgId: number | undefined;
+    let requestId: string | null = null;
     try {
       // 存用户消息（**记下 id**：请求失败时要把这条"孤儿用户消息"撤掉，
       // 否则重发会在历史里留下两份一样的输入 —— 用户实测反馈）
@@ -165,9 +202,13 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       // `randomUUID` 在部分 WebView / 非安全上下文里不存在 —— 用**带类型的可选读取**
       // 而不是 `as any`（后者会让整个表达式的类型检查失效）
       const webCrypto = globalThis.crypto as (Crypto & { randomUUID?: () => string }) | undefined;
-      const requestId = typeof webCrypto?.randomUUID === "function"
-        ? webCrypto.randomUUID()
-        : `req-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      // 手机转发：**必须沿用手机 POST 拿到的那个 id**。手机页的 SSE 匹配、停止按钮都对着它；
+      // 桌面这边再造一个新的 → `gen_bus` 的 `is_mine` 判不过，手机收不到任何 delta/done，
+      // 而且总线状态永远卡着（E-UI-38，2026-12-05）。
+      requestId = overrideRequestId
+        ?? (typeof webCrypto?.randomUUID === "function"
+          ? webCrypto.randomUUID()
+          : `req-${Date.now()}-${Math.random().toString(16).slice(2)}`);
       genRequestRef.current = requestId;
       setGenRequestId(requestId);
 
@@ -324,13 +365,20 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       } catch (e2) {
         reportError("撤回未发送的用户消息", e2, { silent: true });
       }
-      setInput(stripped);
-      setMsg(rolledBack
-        ? "❌ 发送失败（已撤回这条消息，文字已放回输入框，可直接重发）: " + String(e)
-        : "❌ 发送失败（文字已放回输入框，但撤回历史消息失败，请检查后手动删除）: " + String(e));
+      // 手机发来的话**不进桌面输入框** —— 那会盖掉用户正在打的字
+      if (!forwarded) setInput(stripped);
+      const why = String(e);
+      setMsg(forwarded
+        ? (rolledBack ? `❌ 发送失败（已撤回这条消息）: ${why}` : `❌ 发送失败（撤回历史消息失败，请手动删掉那条）: ${why}`)
+        : (rolledBack
+          ? "❌ 发送失败（已撤回这条消息，文字已放回输入框，可直接重发）: " + why
+          : "❌ 发送失败（文字已放回输入框，但撤回历史消息失败，请检查后手动删除）: " + why));
     } finally {
-      genRequestRef.current = null;
-      setGenRequestId(null);
+      // **只清"自己这条"**：手机插进来接管之后，别把它的状态清掉（E-UI-38）
+      if (requestId && genRequestRef.current === requestId) {
+        genRequestRef.current = null;
+        setGenRequestId(null);
+      }
     }
   };
 
@@ -351,13 +399,16 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
   // 服务端收到手机的 POST 后**不自己生成**，而是 emit 一条 `mobile-send`，
   // 由这里复用**整条现有链路**去发（敏感词过滤、#标签、@聚焦、导演指令、生成、写库、关系分析）。
   // 这样手机上发的话和桌面上发的话走的是同一套逻辑，参数也不可能传错。
+  //
+  // `requestId` 必须原样传下去：手机 POST 已经拿它登记了生成总线，手机的 SSE 事件和停止按钮
+  // 都对着这个 id。漏传（或在这里另生成一个）→ 手机的流全丢 + 总线卡死（E-UI-38）。
   const sendRef = useRef(sendMessage);
   sendRef.current = sendMessage;
   useEffect(() => {
     let alive = true;
     let un: (() => void) | undefined;
-    void listen<{ text: string }>("mobile-send", (e) => {
-      if (alive) void sendRef.current(e.payload.text);
+    void listen<{ text: string; requestId?: string }>("mobile-send", (e) => {
+      if (alive) void sendRef.current(e.payload.text, e.payload.requestId);
     }).then((f) => {
       un = f;
     });

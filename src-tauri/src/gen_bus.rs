@@ -19,6 +19,7 @@
 //! | 桌面生成中 | **手机** | **取消桌面**（半截丢弃），手机开始 |
 //! | 手机生成中 | **桌面** | **拒绝**（`PhoneBusy`，桌面据此禁用发送按钮） |
 //! | 同一端重复 | 任一 | 拒绝（`AlreadyRunning`） |
+//! | 同一条 `requestId` 再进来 | 任一 | **放行**（手机转发的桌面执行，归属不变） |
 //!
 //! ## 注意
 //!
@@ -133,9 +134,17 @@ pub fn running() -> Option<(Origin, String)> {
 }
 
 /// 尝试开始一次生成。规则见模块注释里的表。
+///
+/// **同一个 `request_id` 再进来是"同一条"，不是并发** —— 手机转发的消息就是这条路：
+/// 手机 POST 时先在这里登记（要立刻把 id 回给手机，SSE / 停止都对着它），
+/// 桌面收到 `mobile-send` 后拿**同一个 id** 再进一次（`Origin::Desktop`）。
+/// 这种情况直接放行且**不改归属**（还是手机那条），否则会被判成 `AlreadyRunning`。
 pub fn try_begin(origin: Origin, request_id: &str) -> Result<(), Reject> {
     let mut g = state().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(cur) = g.as_ref() {
+        if cur.request_id == request_id {
+            return Ok(());
+        }
         match (cur.origin, origin) {
             // 手机赢：取消桌面那一份（半截不写库），然后让手机开始。
             // 锁顺序：总线 → 取消表（别处不要反过来）。
@@ -322,6 +331,30 @@ mod tests {
         assert_eq!(running(), None);
         clear();
     }
+
+    /// 手机转发的消息：手机 POST 先登记 `(Phone, rid)`，桌面拿**同一个 rid** 再进一次。
+    /// 这不是并发 —— 必须放行，而且归属不能被改写成 Desktop（否则 `is_mine` 判不过、
+    /// 之后所有 delta/done 都会被丢，手机会整条流收不到，见 E-UI-38）。
+    #[test]
+    fn same_request_id_enters_twice_without_being_rejected() {
+        let _g = guard();
+        clear();
+        assert!(try_begin(Origin::Phone, "t-fwd").is_ok());
+        assert!(
+            try_begin(Origin::Desktop, "t-fwd").is_ok(),
+            "同一个 requestId 不能再被判成 AlreadyRunning"
+        );
+        assert_eq!(
+            running(),
+            Some((Origin::Phone, "t-fwd".to_string())),
+            "归属应保持手机那条"
+        );
+        // 收尾也还是同一条：桌面这边 finish 之后状态必须清干净
+        finish("t-fwd", 42);
+        assert_eq!(running(), None);
+        clear();
+    }
+
     #[tokio::test]
     async fn delta_reaches_subscriber() {
         let _g = guard();

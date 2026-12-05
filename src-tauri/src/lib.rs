@@ -2202,9 +2202,18 @@ async fn generate_story_reply_stream(
 /// 并给前端发 `chat-cancelled`（界面把已生成的部分标成"已停止"而不是"已完成"）。
 ///
 /// 返回 `true` = 找到了任务并已请求取消；`false` = 任务已结束（或 id 不对）。
+///
+/// 2026-12-05（E-UI-38）：`false` 时额外**放掉生成总线上那条还没开跑的登记** ——
+/// 手机 POST 会先登记再让桌面执行，桌面要是没接住（敏感词被拦 / 没打开故事…），
+/// 手机上会永远停在"正在生成"、再发永远 409。手机端「停止」和桌面端"没接住"都走这条路。
 #[tauri::command]
 async fn cancel_generation(requestId: String) -> Result<bool, String> {
-    Ok(gen_cancel::cancel(&requestId))
+    let found = gen_cancel::cancel(&requestId);
+    if !found {
+        // `abort` 只对"当前那一条"生效，不会误伤别的生成
+        gen_bus::abort(&requestId);
+    }
+    Ok(found)
 }
 
 #[derive(serde::Serialize)]

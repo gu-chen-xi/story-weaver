@@ -506,6 +506,23 @@ mod tests {
     ///
     /// 插件跑在同一个 webview 里，直接拿 `invoke` 就能调后端任意命令（删故事、回滚快照…）。
     /// 现在宿主只交 `host.call`，命令名必须落在 `src/lib/pluginCommands.ts` 的白名单里。
+    /// E-UI-38（2026-12-05）：手机转发必须把 **同一个 requestId** 传下去。
+    ///
+    /// 漏了这条的后果不是"少一个字段"：`gen_bus` 按手机那个 id 记账，桌面再造一个 →
+    /// `is_mine` 判不过 → 手机只收到 start、之后永远没增量，总线还会卡死在"正在生成"
+    /// （下一次发送永远 409）。见错误合集 E-UI-38。
+    #[test]
+    fn mobile_forward_keeps_the_same_request_id() {
+        assert!(
+            USE_GENERATION.contains("e.payload.requestId"),
+            "mobile-send 监听必须把 e.payload.requestId 交给 sendMessage（E-UI-38）"
+        );
+        assert!(
+            USE_GENERATION.contains("requestId = overrideRequestId"),
+            "sendMessage 必须接受并使用手机那条 requestId，不能自己再造一个（E-UI-38）"
+        );
+    }
+
     #[test]
     fn plugins_must_not_import_invoke_directly() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../src/plugins");

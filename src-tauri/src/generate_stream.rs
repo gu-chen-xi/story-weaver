@@ -534,6 +534,23 @@ pub async fn generate_reply_streaming(
         }
     }
     let _cancel_guard = CancelGuard(request_id);
+
+    // 生成总线（feat/ios-remote，2026-12-05）：桌面这一份也要登记进总线 ——
+    //   * 手机正在生成 → 这里直接拒（前端提示「手机正在发送」，不会留下孤儿用户消息）；
+    //   * 手机转发的消息 → 手机侧已经用**同一个 requestId** 登记过，`try_begin` 幂等放行；
+    //   * 桌面正在生成时手机插进来 → 由 `gen_bus::try_begin` 取消桌面这一份（设计 §2「手机赢」）。
+    // 登记之后**每条退出路径都要收尾**，所以照 `CancelGuard` 的样子再加一个守卫：
+    // 正常结束（finish）或显式取消（abort）之后再跑就是 no-op，只有"早退没走到收尾"才真的广播 cancel。
+    crate::gen_bus::try_begin(crate::gen_bus::Origin::Desktop, request_id)
+        .map_err(|rej| rej.message().to_string())?;
+    struct BusGuard<'a>(&'a str);
+    impl Drop for BusGuard<'_> {
+        fn drop(&mut self) {
+            crate::gen_bus::abort(self.0);
+        }
+    }
+    let _bus_guard = BusGuard(request_id);
+
     let pool = crate::story_db::open_story_pool(story_id)
         .await
         .map_err(|e| e.to_string())?;

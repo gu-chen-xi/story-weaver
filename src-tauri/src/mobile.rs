@@ -558,6 +558,27 @@ async fn send_message(
         )
             .into_response();
     }
+
+    // 兜底（E-UI-38）：桌面**没接住**这条时（比如窗口停在首页，「临时输入框」没挂载，
+    // 那个 `mobile-send` 监听压根不在场），总线上会留一条永远不动的登记 →
+    // 手机永远"正在生成"、再发永远 409。8 秒后确认还没人真的开始生成就收掉并说明原因。
+    // 判据用 gen_cancel 的登记表：真正开生成的第一件事就是 `register(request_id)`。
+    {
+        let rid = request_id.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+            let still_mine = crate::gen_bus::running()
+                .map(|(_, r)| r == rid)
+                .unwrap_or(false);
+            if still_mine && !crate::gen_cancel::is_running(&rid) {
+                crate::gen_bus::fail(
+                    &rid,
+                    "电脑上没接住这条消息（可能停在了首页）—— 在电脑上打开这个故事再发",
+                );
+            }
+        });
+    }
+
     (
         StatusCode::OK,
         Json(json!({ "ok": true, "requestId": request_id })),

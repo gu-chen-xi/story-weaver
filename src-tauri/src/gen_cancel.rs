@@ -53,6 +53,18 @@ pub fn cancel(request_id: &str) -> bool {
     }
 }
 
+/// 这个 `request_id` 有没有人真的在跑（登记表里有它 = 生成已经开始了）。
+///
+/// 用途：手机端 POST 之后要确认"桌面到底接没接住这条" —— 桌面没接（比如停在首页、
+/// 临时输入框没挂载）时，生成总线里会留一条永远不动的登记，手机就会一直"正在生成"、
+/// 再发永远 409。见 `mobile::send_message` 末尾的兜底。
+pub fn is_running(request_id: &str) -> bool {
+    registry()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(request_id)
+}
+
 /// 结束登记（**必须**在生成结束/失败/取消时调用，否则表会一直涨）。
 pub fn finish(request_id: &str) {
     let mut m = registry().lock().unwrap_or_else(|e| e.into_inner());
