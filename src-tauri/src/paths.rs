@@ -42,11 +42,14 @@ static ROOT: OnceLock<PathBuf> = OnceLock::new();
 /// ## 解析顺序（**每一级都要能真写才采用**）
 ///
 /// 1. 环境变量 `DREAMWEAVER_DATA_DIR` —— 显式指定就用它（**不再探测**，尊重用户意图）
-/// 2. `%APPDATA%\<bundle id>` —— 标准位置
-/// 3. `<exe 同级>/data` —— **便携/受限环境**：实测某些机器上安全软件只允许程序写自身目录，
-///    `%APPDATA%` 反而被拒（`attempt to write a readonly database`）
-/// 4. `<cwd>/data` —— 再退一步
-/// 5. 系统临时目录下的 `dreamweaver-data` —— 最后手段（重启后可能被清，但至少能用）
+/// 2. **dev 构建**（`debug_assertions` 且非测试）：`<仓库根>/data` —— 开发用的固定库，
+///    见下面 ①.5 的说明。release 不看这一级。
+/// 3. `%APPDATA%\<bundle id>` —— 正式版的标准位置
+/// 4. `%LOCALAPPDATA%\<bundle id>` —— 有些环境下 Roaming 被拦而 Local 可以（或反过来）
+/// 5. `<exe 同级>/data` / `<exe 同级>/dreamweaver-data` —— **便携/受限环境**：实测某些机器上
+///    安全软件只允许程序写自身目录，`%APPDATA%` 反而被拒（`attempt to write a readonly database`）
+/// 6. `<cwd>/data` —— 再退一步
+/// 7. 系统临时目录下的 `dreamweaver-data` —— 最后手段（重启后可能被清，但至少能用）
 ///
 /// ## 为什么必须"探测可写"
 ///
@@ -71,6 +74,28 @@ pub fn data_root() -> PathBuf {
                     want.display()
                 );
             }
+        }
+        // ①.5 **dev 构建固定用仓库根的 `data/`**（2026-12-07）。
+        //
+        // 为什么：dev 的 exe 在 `src-tauri\target\debug\`，而这台开发机上经常出现
+        // "标准位置 `%APPDATA%` 写不进去"（实测：放在工作区里的 exe 写不了工作区外，
+        // `dir_is_writable` 的探针直接 ACCESS_DENIED）→ 兜底落到 `target\debug\data`。
+        // 那个目录在 `target/` 底下：**一次 `cargo clean` 就把故事删了**（2026-12-02 真丢过一次），
+        // 而且 dev 和正式版变成两套库，每次排查"我的数据呢"。
+        //
+        // 所以 dev 明确用 `<仓库根>/data`：工作区内（一定可写）、`.gitignore` 里已忽略、
+        // 和 cargo clean 无关。**正式版完全不受影响**（release 没有 debug_assertions，仍走标准位置）。
+        // `!cfg!(test)`：单元测试不碰真实库（`paths::tests` 只用 logs/temp 的探针）。
+        #[cfg(all(debug_assertions, not(test)))]
+        if let Some(repo) = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent() {
+            let dev = repo.join("data");
+            if dir_is_writable(&dev) {
+                return dev;
+            }
+            eprintln!(
+                "[startup][warn] dev 数据目录不可写（{}），改用自动探测的位置",
+                dev.display()
+            );
         }
         // ②~⑤ 逐个探测
         let mut cands: Vec<PathBuf> = Vec::new();

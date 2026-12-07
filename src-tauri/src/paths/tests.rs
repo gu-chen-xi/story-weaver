@@ -78,3 +78,22 @@ fn override_env_wins() {
     let key = ENV_OVERRIDE;
     assert_eq!(key, "DREAMWEAVER_DATA_DIR");
 }
+
+// 不变量（2026-12-07）：**单元测试不许落到开发用的真实库**。
+//
+// dev 构建（debug_assertions）的数据根现在是 `<仓库根>/data`（为了让 dev 不再
+// 落到 `target\debug\data` 里被 cargo clean 连故事一起删）。这条断言盯着一个容易犯的错：
+// 有人把 `!cfg!(test)` 去掉之后，`cargo test` 就会直接读写开发库 —— 测试留下的
+// 测试故事/半截数据会混进真实内容，很难再分清。
+#[test]
+fn tests_never_use_the_dev_data_dir() {
+    let repo_data = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("src-tauri 的上一级")
+        .join("data");
+    assert_ne!(
+        data_root(),
+        repo_data,
+        "单元测试的数据根不能是 <仓库根>/data（那是 dev 构建专用的真实库）"
+    );
+}
