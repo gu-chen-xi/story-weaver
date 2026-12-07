@@ -95,7 +95,7 @@ export function MobileConnect() {
     <div style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${T.line}` }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
         <span style={{ fontSize: 12.5, fontWeight: 700, color: T.text1 }}>📱 手机连接</span>
-        <span style={{ fontSize: 10.5, color: T.text3 }}>只读 · 需同一 Wi-Fi</span>
+        <span style={{ fontSize: 10.5, color: T.text3 }}>能看能发 · 需同一 Wi-Fi</span>
         <span style={{ marginLeft: "auto", fontSize: 10.5, color: st?.paired ? T.ok : T.text3 }}>
           {st?.paired ? "已配对" : "未配对"}
         </span>
@@ -204,7 +204,7 @@ export function MobileConnect() {
       </div>
 
       <div style={{ marginTop: 8, fontSize: 10.5, color: T.text3, lineHeight: 1.7 }}>
-        手机端是<b>只读</b>的：能看故事和剧情，不能发消息，也拿不到任何 Key。
+        手机端能看剧情、<b>也能发消息</b>（生成在电脑上跑）；拿不到任何 Key。
         {st?.lan_ip === "127.0.0.1" && (
           <span style={{ color: T.warn }}>（没检测到局域网地址，确认电脑已连 Wi-Fi）</span>
         )}
