@@ -11,9 +11,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 
 const UI_DIR = path.join(__dirname, "..", "src-tauri", "mobile-ui");
+/** 桌面与手机端**共用**的消息泡规则（手机页编译期内联，桌面 TS 直接 import）。 */
+const SHARED_BUBBLES = path.join(__dirname, "..", "src", "lib", "messageBubbles.js");
 
 /** 屏模块（按文件名前缀排序 —— 和 Rust 的拼装顺序一致）。 */
 function jsModules() {
@@ -25,14 +29,33 @@ function jsModules() {
     .map((f) => ({ name: f, src: fs.readFileSync(path.join(dir, f), "utf8") }));
 }
 
-test("手机页：所有屏模块拼起来必须能编译（防白屏）", () => {
+test("手机页：拼起来的脚本必须以 module 语法通过检查（防白屏）", () => {
   const mods = jsModules();
   assert.ok(mods.length >= 5, `手机端 JS 模块太少，目录被搬坏了？${mods.map((m) => m.name)}`);
-  // 必须**拼起来**编译：跨文件重名（两个顶层 const 同名）只有拼装后才暴露
-  assert.doesNotThrow(
-    () => new Function(mods.map((m) => m.src).join("\n")),
-    "手机端脚本拼起来有语法错误 —— 整页 JS 会一行都不执行，用户只看到白屏",
+  // 手机页是 `<script type="module">`：共享模块用 ESM `export`，所以**不能**用 new Function
+  // （那是 script 语法），要按模块检查。顺序 = 共享模块在最前，然后文件名前缀。
+  const source = [fs.readFileSync(SHARED_BUBBLES, "utf8"), ...mods.map((m) => m.src)].join("\n");
+  const tmp = path.join(os.tmpdir(), `sw-mobile-page-${process.pid}.mjs`);
+  fs.writeFileSync(tmp, source, "utf8");
+  try {
+    execFileSync(process.execPath, ["--check", tmp], { stdio: "pipe" });
+  } catch (e) {
+    const detail = e.stderr ? String(e.stderr) : String(e);
+    assert.fail(`手机端脚本（含共享 module）有语法错误 —— 整页 JS 会一行都不执行：\n${detail}`);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+});
+
+test("手机端：消息泡必须走共享规则，不许自己再写一套", () => {
+  const chat = fs.readFileSync(path.join(UI_DIR, "js", "40-chat.js"), "utf8");
+  assert.ok(
+    chat.includes("parseScriptBlocks("),
+    "40-chat.js 必须调用共享的 parseScriptBlocks（分块规则只能有一份）",
   );
+  // 旧实现自己写了两条正则：`/^\[[^\]]+\]/`（[角色名]台词）和 `/^（.*）$/`（整行动作）
+  assert.ok(!chat.includes("[^\\]]"), "40-chat.js 里不该再有自己写的 [角色名] 正则");
+  assert.ok(!chat.includes("^（"), "40-chat.js 里不该再有自己写的整行括号动作判断");
 });
 
 test("手机页：不许用 innerHTML（剧情是用户数据）", () => {
@@ -64,4 +87,17 @@ test("手机页：文案不能说「只读 / 不能发消息」", () => {
   const html = fs.readFileSync(path.join(UI_DIR, "index.html"), "utf8");
   assert.ok(!html.includes("不能发消息"), "页面已经能发消息了，别再写「不能发消息」");
   assert.ok(html.includes("生成在电脑上跑"), "必须告诉用户：生成是在电脑上跑的");
+});
+
+// 桌面「设置 → 📱 手机连接」里的说明也是用户能看到的 —— 手机能发消息之后，
+// 这里曾经还写着「手机端是只读的…不能发消息」（2026-12-07 审计发现），
+// 两套 UI 各写各的文案时最容易漏这一处。
+test("桌面设置页：不能把手机说成只读", () => {
+  const src = fs.readFileSync(
+    path.join(__dirname, "..", "src", "views", "MobileConnect.tsx"),
+    "utf8",
+  );
+  assert.ok(!src.includes("不能发消息"), "设置页仍说手机不能发消息 —— 手机早就能发了");
+  assert.ok(!src.includes("手机端是<b>只读"), "设置页仍把手机说成只读");
+  assert.ok(src.includes("也能发消息"), "设置页应说明手机能发消息（生成在电脑上跑）");
 });

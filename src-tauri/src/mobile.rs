@@ -268,6 +268,9 @@ fn page_html() -> &'static str {
     static PAGE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     PAGE.get_or_init(|| {
         const JS: &[&str] = &[
+            // 消息泡规则：**桌面和手机端共用同一份源码**（纯 ESM，零依赖）。
+            // 手机页是 module 脚本，内联在最前面 → 后面的屏代码直接用 `parseScriptBlocks`。
+            include_str!("../../src/lib/messageBubbles.js"),
             include_str!("../mobile-ui/js/00-core.js"),
             include_str!("../mobile-ui/js/10-pair.js"),
             include_str!("../mobile-ui/js/20-stories.js"),
@@ -751,7 +754,19 @@ mod tests {
             "手机端 JS 模块太少，是不是目录搬错了：{files:?}"
         );
 
-        let mut last = 0usize;
+        // 共享的消息泡规则（桌面 + 手机同一份源码）必须在**所有屏模块之前**内联，
+        // 而且只能出现一次 —— 屏代码直接调 `parseScriptBlocks`，顺序错了就是 undefined。
+        let shared = include_str!("../../src/lib/messageBubbles.js");
+        assert_eq!(
+            page.matches(shared).count(),
+            1,
+            "src/lib/messageBubbles.js 在页面里出现了不止一次"
+        );
+        let mut last = page
+            .find(shared)
+            .expect("页面里没有 src/lib/messageBubbles.js —— 手机端会退回自己的一套分块规则")
+            + 1;
+
         for f in &files {
             let src = std::fs::read_to_string(f).unwrap_or_default();
             let at = page.find(&src).unwrap_or_else(|| {

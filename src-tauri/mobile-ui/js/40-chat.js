@@ -15,30 +15,35 @@ function scrollChatToBottom() {
   m.scrollTop = m.scrollHeight;
 }
 
-/** assistant 正文按行分型：台词 / 动作 / 内心 / 旁白 —— 全部 textContent，永不拼 HTML。 */
+/** assistant 正文按「消息泡」规则分块 —— 规则来自 `messageBubbles.js`（**桌面共用同一份**）。
+ *
+ * 这里只负责把块画出来：类型 → class（和桌面 StoryPanel 的配色/字号一一对应），
+ * 文本一律走 textContent，永不拼 HTML。
+ */
 function renderAssistantBody(container, text) {
-  const lines = String(text || '').split('\n');
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line) continue;
+  for (const b of parseScriptBlocks(String(text || ''), [])) {
     const div = document.createElement('div');
-    if (/^\[[^\]]+\]/.test(line)) {
-      div.className = 'line-dialog';
-      const m = line.match(/^\[([^\]]+)\]/);
-      const sp = document.createElement('span');
-      sp.className = 'speaker';
-      sp.textContent = m[1];
-      div.appendChild(sp);
-      div.appendChild(document.createTextNode(line.slice(m[0].length)));
-    } else if (/^（.*）$/.test(line) || /^\(.*\)$/.test(line)) {
+    if (b.type === 'speaker') {
+      div.className = 'line-speaker';
+      div.textContent = b.text;
+    } else if (b.type === 'narr') {
+      div.className = 'line-narr';
+      div.textContent = b.text;
+    } else if (b.type === 'action') {
       div.className = 'line-act';
-      div.textContent = line;
-    } else if (/^\*.*\*$/.test(line)) {
+      div.textContent = b.text;
+    } else if (b.type === 'inner') {
       div.className = 'line-inner';
-      div.textContent = line.slice(1, -1);
+      div.textContent = b.text;
     } else {
-      div.className = 'line-act';
-      div.textContent = line;
+      div.className = 'line-dialog';
+      if (b.name) {
+        const sp = document.createElement('span');
+        sp.className = 'name';
+        sp.textContent = b.name;
+        div.appendChild(sp);
+      }
+      div.appendChild(document.createTextNode(b.text));
     }
     container.appendChild(div);
   }

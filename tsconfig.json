@@ -10,6 +10,9 @@
     "isolatedModules": true,
     "moduleDetection": "force",
     "noEmit": true,
+    // 2026-12-07：`src/lib/messageBubbles.js` 是桌面与手机端**共用**的纯 JS 模块
+    // （手机页没有构建步骤，只能吃 .js）。它只带 JSDoc 类型、不参与 checkJs 报错。
+    "allowJs": true,
     "jsx": "react-jsx",
     "strict": true,
     "noUnusedLocals": true,

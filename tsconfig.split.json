@@ -12,7 +12,10 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "outDir": ".tmp/fe-tests",
-    "rootDir": "."
+    "rootDir": ".",
+    // 2026-12-07：src/lib/messageBubbles.js 是共享的纯 JS（桌面 + 手机端同一份），
+    // 测试编译也要把它一起搬到 .tmp/fe-tests，否则 require 不到。
+    "allowJs": true
   },
   "include": [
     "src/lib/**/*.ts",
