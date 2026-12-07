@@ -9,6 +9,7 @@ import { useTempFiles } from "./hooks/useTempFiles";
 import { useAppSettings } from "./hooks/useAppSettings";
 import { usePortraits } from "./hooks/usePortraits";
 import { useStoryInputPrefs } from "./hooks/useStoryInputPrefs";
+import { useMobileBridge } from "./hooks/useMobileBridge";
 import { T } from "./theme";
 import { TempPage } from "./views/TempPage";
 import { CompliancePage } from "./views/CompliancePage";
@@ -120,6 +121,9 @@ function App() {
     confirm, loadStories, loadBranches, loadChars, loadWorlds, loadRelations,
     loadTimelineAndMessages, loadProposals,
   });
+
+  // 手机端发来的消息：**App 层常驻**监听（停在设置/首页时剧情页没挂载，也得接得住）
+  useMobileBridge({ stories, currentStory, enterStory });
 
   const { tempFiles, loadTemp, cleanTemp } = useTempFiles({ setMsg: toastMsg });
 

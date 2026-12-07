@@ -79,6 +79,8 @@ mod tests {
     // v3.5.2：逐日节点树（每个节点一个药丸，与段框共用通用布局）
     const TIMELINE_NODES: &str = include_str!("../../src/lib/timelineNodes.ts");
     const USE_GENERATION: &str = include_str!("../../src/hooks/useGeneration.ts");
+    // 2026-12-07（E-UI-41）：`mobile-send` 的常驻监听 + 手机消息交接桥
+    const USE_MOBILE_BRIDGE: &str = include_str!("../../src/hooks/useMobileBridge.ts");
     const CHECK_REPORT_MODAL: &str = include_str!("../../src/views/CheckReportModal.tsx");
     const INSERT_EVENT_MODAL: &str = include_str!("../../src/views/InsertEventModal.tsx");
     const DIRECTOR_PANEL: &str = include_str!("../../src/views/DirectorPanel.tsx");
@@ -504,25 +506,40 @@ mod tests {
 
     /// 2026-11-07（安全审计 F-05）：**插件不许直接 import invoke**。
     ///
-    /// 插件跑在同一个 webview 里，直接拿 `invoke` 就能调后端任意命令（删故事、回滚快照…）。
-    /// 现在宿主只交 `host.call`，命令名必须落在 `src/lib/pluginCommands.ts` 的白名单里。
-    /// E-UI-38（2026-12-05）：手机转发必须把 **同一个 requestId** 传下去。
+    /// E-UI-38（2026-12-05）：手机转发必须把 **同一个 requestId** 传下去；
+    /// E-UI-39（2026-12-07）：还要把"手机正在看的那一天"（storyId / nodeId）传下去；
+    /// E-UI-41（2026-12-07）：监听必须挂在 **App 层**（`useMobileBridge`），
+    /// 不能挂在只在剧情页渲染的 `useGeneration` 里 —— 否则停在设置/首页时没人接。
     ///
-    /// 漏了这条的后果不是"少一个字段"：`gen_bus` 按手机那个 id 记账，桌面再造一个 →
-    /// `is_mine` 判不过 → 手机只收到 start、之后永远没增量，总线还会卡死在"正在生成"
-    /// （下一次发送永远 409）。见错误合集 E-UI-38。
+    /// 漏了 requestId 的后果不是"少一个字段"：`gen_bus` 按手机那个 id 记账，桌面再造一个 →
+    /// `is_mine` 判不过 → 手机只收到 start、之后永远没增量，总线还会卡死在"正在生成"。
+    /// 漏了 storyId/nodeId 的后果：生成写到桌面当前那天，手机上刷新就是"消息不见了"。
     #[test]
     fn mobile_forward_keeps_the_same_request_id() {
         assert!(
-            USE_GENERATION.contains("e.payload.requestId"),
-            "mobile-send 监听必须把 e.payload.requestId 交给 sendMessage（E-UI-38）"
+            USE_MOBILE_BRIDGE.contains("listen<PhoneForward>(\"mobile-send\""),
+            "mobile-send 的监听必须常驻在 useMobileBridge（App 层），E-UI-41"
         );
         assert!(
-            USE_GENERATION.contains("requestId = overrideRequestId"),
-            "sendMessage 必须接受并使用手机那条 requestId，不能自己再造一个（E-UI-38）"
+            APP_TSX.contains("useMobileBridge("),
+            "App 必须挂上 useMobileBridge，否则监听不生效（E-UI-41）"
+        );
+        assert!(
+            USE_GENERATION.contains("phoneSender.current = sendMessage"),
+            "useGeneration 必须把 sendMessage 登记给桥（否则桥没有可交接的函数）"
+        );
+        assert!(
+            USE_GENERATION.contains("requestId = fwd?.requestId"),
+            "sendMessage 必须沿用手机那条 requestId，不能自己再造一个（E-UI-38）"
+        );
+        assert!(
+            USE_GENERATION.contains("nodeId = fwd.nodeId"),
+            "手机正在看的那一天必须传给生成，否则回复会掉进桌面当前那天（E-UI-39）"
         );
     }
 
+    /// 插件跑在同一个 webview 里，直接拿 `invoke` 就能调后端任意命令（删故事、回滚快照…）。
+    /// 现在宿主只交 `host.call`，命令名必须落在 `src/lib/pluginCommands.ts` 的白名单里。
     #[test]
     fn plugins_must_not_import_invoke_directly() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../src/plugins");

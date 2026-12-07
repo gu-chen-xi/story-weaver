@@ -1,0 +1,164 @@
+/* 手机端样式（feat/ios-remote）。
+ *
+ * 这个目录**只管渲染**：配色/排版/交互都在这里，任何数据与生成逻辑都不在这边 ——
+ * 手机只负责"把话递过去 + 把事件画出来"，真正的生成、写库、关系分析都在电脑上。
+ *
+ * 结构（和 index.html 的屏一一对应）：
+ *   .topbar / .banner / .main        —— 壳
+ *   #scr-pair     配对
+ *   #scr-stories  故事列表
+ *   #scr-days     某故事的天列表
+ *   #scr-chat     剧情（**唯一带输入条的屏**）
+ */
+
+:root {
+  --win: #16181d; --panel: #1c1f26; --line: #2e333d; --fill: #191c22;
+  --text1: #e8eaf0; --text2: #a3a9b8; --text3: #6f7686;
+  --accent: #FF7A18; --on-accent: #231505;
+  --ok: #37c978; --danger: #f0554d; --info: #5b8cff;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* `hidden` 属性会被作者样式里的 display 覆盖（.iconbtn 就是 display:grid）——
+ * 显式兜一层，否则「返回」键在根屏也会露出来（2026-12-07 截图预览里踩到）。 */
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--win); color: var(--text1);
+  font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums; overscroll-behavior-y: none;
+}
+
+/* ===== 壳：整页用 flex 撑满视口，输入条永远贴着底（不再用 sticky 糊） ===== */
+.app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+.topbar {
+  flex: none; display: flex; align-items: center; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background: rgba(22, 24, 29, .96); border-bottom: 1px solid var(--line);
+  backdrop-filter: saturate(180%) blur(12px);
+}
+.titles { flex: 1; min-width: 0; }
+.titles h1 {
+  margin: 0; font-size: 15px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.titles .sub {
+  margin: 1px 0 0; font-size: 11px; color: var(--text3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.iconbtn {
+  flex: none; width: 32px; height: 32px; border: none; border-radius: 9px;
+  background: var(--line); color: var(--text1); font-size: 16px; line-height: 1;
+  display: grid; place-items: center; cursor: pointer;
+}
+.iconbtn:active { background: #3a404c; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text3); flex: none; }
+.dot.on { background: var(--ok); }
+.dot.off { background: var(--danger); }
+
+.banner {
+  flex: none; padding: 7px 14px; font-size: 12px; text-align: center;
+  color: #ffb3ae; background: rgba(240, 85, 77, .12);
+  border-bottom: 1px solid rgba(240, 85, 77, .3);
+}
+
+.main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.screen { flex: 1; min-height: 0; display: none; flex-direction: column; }
+.screen.active { display: flex; }
+.screen.pad { overflow-y: auto; padding: 12px 14px calc(18px + env(safe-area-inset-bottom)); }
+
+/* ===== 卡片（故事 / 天） ===== */
+.card {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 13px 14px; margin: 0 0 10px; color: var(--text1); font: inherit;
+  transition: border-color .12s, transform .08s;
+}
+.card:active { transform: scale(.988); border-color: var(--accent); }
+.card .t { font-size: 14.5px; font-weight: 600; }
+.card .m {
+  margin-top: 3px; font-size: 11.5px; color: var(--text3); line-height: 1.55;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.tag {
+  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px;
+  font-size: 10px; line-height: 17px; vertical-align: 1px;
+  background: rgba(91, 140, 255, .16); color: #9db8ff;
+}
+.empty, .err { padding: 28px 6px; font-size: 12.5px; color: var(--text3); text-align: center; }
+.err { color: #ff8c85; }
+.hint { margin-top: 18px; font-size: 11px; color: var(--text3); line-height: 1.75; }
+.unpair {
+  display: block; margin: 22px auto 0; padding: 8px 14px; border-radius: 9px;
+  background: transparent; border: 1px solid var(--line); color: var(--text3);
+  font-size: 11.5px; cursor: pointer;
+}
+
+/* ===== 配对 ===== */
+#pairBox { max-width: 420px; margin: 10vh auto 0; text-align: center; }
+#pairBox h2 { font-size: 17px; margin: 0 0 6px; }
+#pairBox p { font-size: 12.5px; color: var(--text3); line-height: 1.7; margin: 0 0 20px; }
+#code {
+  width: 100%; text-align: center; font-size: 30px; letter-spacing: .28em;
+  padding: 14px 8px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--fill); color: var(--text1);
+  font-family: ui-monospace, monospace; outline: none;
+}
+#code:focus { border-color: rgba(255, 122, 24, .55); }
+#pairBtn {
+  width: 100%; margin-top: 12px; height: 46px; border: none; border-radius: 12px;
+  background: linear-gradient(135deg, #FF7A18, #ff9a45); color: var(--on-accent);
+  font-size: 15px; font-weight: 700; cursor: pointer;
+}
+#pairBtn:disabled { opacity: .45; }
+#pairMsg { margin-top: 12px; font-size: 12.5px; min-height: 18px; color: #ff8c85; }
+
+/* ===== 剧情（唯一带输入条的屏） ===== */
+#scr-chat { overflow: hidden; }
+.msgs {
+  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 14px 14px 6px;
+}
+.msg { margin-bottom: 14px; display: flex; }
+.msg.user { justify-content: flex-end; }
+.bubble {
+  max-width: 88%; padding: 9px 12px; border-radius: 13px; font-size: 14px;
+  line-height: 1.75; white-space: pre-wrap; word-break: break-word;
+}
+.msg.assistant .bubble {
+  background: var(--panel); border: 1px solid var(--line); border-top-left-radius: 5px;
+}
+.msg.user .bubble {
+  background: rgba(91, 140, 255, .14); border: 1px solid rgba(91, 140, 255, .32);
+  border-top-right-radius: 5px;
+}
+.line-dialog { color: var(--text1); }
+.line-act { color: var(--text2); }
+.line-inner { color: #c9a7d8; font-style: italic; }
+.speaker { color: var(--accent); font-weight: 700; }
+.tod { font-size: 10.5px; color: var(--text3); margin: 2px 0 10px; text-align: center; }
+.typing { color: var(--text3); font-size: 12px; }
+
+.composer {
+  flex: none; display: flex; gap: 8px; align-items: flex-end;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(22, 24, 29, .98); border-top: 1px solid var(--line);
+}
+#input {
+  flex: 1; resize: none; max-height: 112px; min-height: 40px;
+  padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line);
+  background: var(--fill); color: var(--text1);
+  font: inherit; font-size: 15px; line-height: 1.5; outline: none;
+}
+#input:focus { border-color: rgba(255, 122, 24, .55); }
+.btn-send, .btn-stop {
+  flex: none; height: 40px; padding: 0 16px; border-radius: 11px; border: none;
+  font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.btn-send { background: linear-gradient(135deg, #FF7A18, #ff9a45); color: var(--on-accent); }
+.btn-send:disabled { opacity: .45; }
+.btn-stop {
+  background: rgba(240, 85, 77, .16); color: #ff8c85;
+  border: 1px solid rgba(240, 85, 77, .4);
+}

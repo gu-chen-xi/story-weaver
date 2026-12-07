@@ -2216,6 +2216,19 @@ async fn cancel_generation(requestId: String) -> Result<bool, String> {
     Ok(found)
 }
 
+/// 手机端那条请求**被桌面拒了**时，把理由送到手机上（E-UI-39，2026-12-07）。
+///
+/// 为什么需要这条路：手机 POST 是**异步递交**的（立刻回 200 + requestId），桌面收到
+/// `mobile-send` 之后才可能发现"故事不对 / 敏感词被拦"—— 那时 200 早就回过了。
+/// 没有它，手机只能收到一个没有理由的 `cancel`，用户看到的就是"消息发出去又没了"。
+///
+/// `gen_bus::fail` 只对"当前那一条"生效，乱传 id 不会误伤别人的生成。
+#[tauri::command]
+async fn mobile_reject(requestId: String, reason: String) -> Result<bool, String> {
+    gen_bus::fail(&requestId, &reason);
+    Ok(true)
+}
+
 #[derive(serde::Serialize)]
 struct DebugRequest {
     id: i64,
@@ -3022,6 +3035,7 @@ pub fn run() {
             analyze_evolution, list_proposals, confirm_proposal_group, confirm_proposals_batch, selftest_inject_proposal, reject_proposals_batch, get_evolution_require_approval, set_evolution_require_approval, reject_proposal_group,
     get_evolution_judge, set_evolution_judge, list_evolution_judges,
             cancel_generation,
+            mobile_reject,
             create_branch, list_branches, delete_branch, rename_branch, set_current_branch, get_current_branch,
             list_snapshots, rollback_snapshot, preview_snapshot, make_edit_backup, keep_snapshot, purge_temporary_snapshots, list_audit_logs, list_event_logs,
             export_story_txt, export_story_md, export_story_html,

@@ -16,12 +16,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Dispatch, SetStateAction } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { DIRECTOR_TAG } from "../constants";
 import { expectedError, reportError } from "../lib/errors";
 import { findSensitive, sanitizeStream } from "../lib/sensitive";
 import { nowStamp } from "../lib/time";
 import type { Story } from "../types";
+import { phoneSender, type PhoneForward } from "./useMobileBridge";
 
 export type GenMode = "旁白" | "对话";
 
@@ -98,15 +99,14 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
     reloadDirectorCosts, tod,
   } = deps;
 
-  /** 手机转发过来的那条请求，桌面这次**没接**（敏感词被拦 / 没打开故事 …）时，
-   *  必须把生成总线上那条登记放掉 —— 否则手机会永远卡在"正在生成"，再发永远 409（E-UI-38）。 */
-  const releaseForwarded = async (requestId?: string) => {
+  /** 桌面这次**没接**手机那条请求时：把理由推回手机（手机端能看见原因），并放掉总线登记。
+   *  不发理由的话手机上只能收到一个没有原因的 `cancel`，用户看到的就是"消息发出去又没了"。 */
+  const rejectForwarded = async (requestId: string | undefined, reason: string) => {
     if (!requestId) return;
     try {
-      await invoke<boolean>("cancel_generation", { requestId });
+      await invoke<boolean>("mobile_reject", { requestId, reason });
     } catch (e) {
-      // 意图：放不掉也不该再抛 —— 桌面已经给过提示，后端 8 秒兜底还会再收一次
-      expectedError("释放手机转发的那条生成登记失败（不影响桌面，后端会兜底）", e);
+      expectedError("把拒绝理由送回手机失败（后端 8 秒兜底还会再收一次）", e);
     }
   };
 
@@ -119,14 +119,32 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
     }
   };
 
-  const sendMessage = async (overrideText?: string, overrideRequestId?: string) => {
-    // 两个 override 都是手机端递过来的（那边没有 input state，也**没有**自己的 requestId）。
-    // `overrideRequestId` 必须一路沿用下去 —— 手机的 SSE / 停止按钮都对着它（E-UI-38）。
-    const forwarded = !!overrideRequestId;
+  const sendMessage = async (overrideText?: string, fwd?: PhoneForward) => {
+    // 两个 override 都是手机端递过来的（那边没有 input state，也**没有**自己的 requestId）
+    const forwarded = !!fwd?.requestId;
     const rawText = (overrideText ?? input).trim();
     if (!currentStory || !node || !rawText) {
-      await releaseForwarded(overrideRequestId);
+      await rejectForwarded(fwd?.requestId, "电脑上没有打开故事 —— 先在电脑上打开这个故事再发");
       return;
+    }
+
+    // 手机看的是哪一天，生成就发在哪一天。
+    // **同故事不同天**：让桌面跟着切过去（"手机赢"，设计 §2 / §8.2）—— 不切的话回复会写进
+    // 桌面当前那一天，手机上永远看不到（E-UI-39）。
+    // **不同故事**：拒掉并把理由推回手机 —— 悄悄把桌面正在写的故事整个换掉风险太大。
+    let storyId = currentStory.id;
+    let nodeId = node.id;
+    if (forwarded && fwd?.storyId != null && fwd.nodeId != null) {
+      const wantStory = Number(fwd.storyId);
+      if (wantStory !== storyId) {
+        await rejectForwarded(fwd.requestId, "电脑上打开的是另一个故事 —— 先在手机上切到电脑正在写的那个故事");
+        setMsg("📱 手机发来消息，但它看的是另一个故事（已拒收，理由已发回手机）");
+        return;
+      }
+      if (fwd.nodeId !== nodeId) {
+        await loadTimelineAndMessages(wantStory, fwd.nodeId, null);
+        nodeId = fwd.nodeId;
+      }
     }
     // **正在生成中不允许再发**（《现状说明》5.3：连点两次会并发两条流 → 正文串行/重复）
     if (genRequestRef.current) {
@@ -142,7 +160,7 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       const hit = findSensitive(text);
       if (hit) {
         setMsg(`🛡 这条消息里有辱骂词「${hit.word}」，已拦截 —— 请不要辱骂 AI 或角色`);
-        await releaseForwarded(overrideRequestId);
+        await rejectForwarded(fwd?.requestId, `这条消息里有辱骂词「${hit.word}」，已拦截`);
         return;
       }
     }
@@ -175,8 +193,8 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       // 存用户消息（**记下 id**：请求失败时要把这条"孤儿用户消息"撤掉，
       // 否则重发会在历史里留下两份一样的输入 —— 用户实测反馈）
       userMsgId = await invoke<number>("create_message", {
-        storyId: String(currentStory.id),
-        nodeId: node.id,
+        storyId: String(storyId),
+        nodeId: nodeId,
         role: "user",
         content,
         mode: navMode === "旁白" ? "narr" : "chat", // 用户消息记录发送时模式，导出按模式过滤
@@ -185,13 +203,13 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
         aiRole,
         myRole,
       });
-      await loadTimelineAndMessages(currentStory.id, node.id);
+      await loadTimelineAndMessages(storyId, nodeId);
 
       // 准备一个空的 AI 气泡，逐字追加
       const placeholderId = -Date.now();
       setMessages((prev) => [...prev, {
         id: placeholderId,
-        node_id: node.id,
+        node_id: nodeId,
         role: "assistant",
         content: "",
         mode: "chat",
@@ -205,7 +223,7 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       // 手机转发：**必须沿用手机 POST 拿到的那个 id**。手机页的 SSE 匹配、停止按钮都对着它；
       // 桌面这边再造一个新的 → `gen_bus` 的 `is_mine` 判不过，手机收不到任何 delta/done，
       // 而且总线状态永远卡着（E-UI-38，2026-12-05）。
-      requestId = overrideRequestId
+      requestId = fwd?.requestId
         ?? (typeof webCrypto?.randomUUID === "function"
           ? webCrypto.randomUUID()
           : `req-${Date.now()}-${Math.random().toString(16).slice(2)}`);
@@ -262,18 +280,18 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       const unlistenDone = await listen<{ requestId?: string }>("chat-done", async (e) => {
         if (!isMine(e.payload)) return;   // 别的请求的结束事件 → 不理它
         finishListeners();
-        await loadTimelineAndMessages(currentStory.id, node.id);
-        await loadChars(currentStory.id); // M5: 回复后刷新角色状态卡
+        await loadTimelineAndMessages(storyId, nodeId);
+        await loadChars(storyId); // M5: 回复后刷新角色状态卡
         await loadDebug(); // 刷新当前节点的 Token 预算（基于请求记录）
         // 导演代价：后端在存回复时已结账（见 director.rs），这里把新账拉回来
         void reloadDirectorCosts();
         // D 子项：回复完成后 ① 补齐更早那些天 ② 当天到量则自动刷当天摘要（都不阻塞界面）
-        backfillSummaries(String(currentStory.id), node.id).then(() =>
-          autoSummarizeToday(String(currentStory.id), node.id)
+        backfillSummaries(String(storyId), nodeId).then(() =>
+          autoSummarizeToday(String(storyId), nodeId)
         );
         // 第三批：回复后**静默**跑一次演进分析（纯本地规则、不调 API；失败不影响写作）
         if (autoAnalyze) {
-          invoke<[number, number]>("auto_analyze_evolution", { storyId: String(currentStory.id), nodeId: node.id })
+          invoke<[number, number]>("auto_analyze_evolution", { storyId: String(storyId), nodeId })
             .then(async ([nProposals, nApplied]) => {
               if (nProposals > 0 || nApplied > 0) {
                 setMsg(`📋 演进分析：新增提案 ${nProposals} 条${nApplied > 0 ? `，自动应用 ${nApplied} 组` : ""}（见「演进提案」）`);
@@ -310,7 +328,7 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       const unlistenCancelled = await listen<{ requestId?: string; detail: string }>("chat-cancelled", async (e) => {
         if (!isMine(e.payload)) return;
         finishListeners();
-        await loadTimelineAndMessages(currentStory.id, node.id);
+        await loadTimelineAndMessages(storyId, nodeId);
         setMsg("⏹ 已停止生成 —— 已生成的部分保留在消息里（带未完成标记）");
         console.debug("[生成已停止]", e.payload.detail);
       });
@@ -320,7 +338,7 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
         finishListeners();
         if (hadPartial) {
           // 已经收到一部分 → 后端把它存下来了（带"未完成"标记），重读并提示
-          await loadTimelineAndMessages(currentStory.id, node.id);
+          await loadTimelineAndMessages(storyId, nodeId);
           setMsg("⚠ 生成中断（已保留收到的部分）：" + e.payload.detail);
         } else {
           setMessages((prev) => prev.filter((m) => m.id !== placeholderId));
@@ -334,8 +352,8 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
 
       // 调流式 API
       await invoke("generate_story_reply_stream", {
-        storyId: String(currentStory.id),
-        nodeId: node.id,
+        storyId: String(storyId),
+        nodeId: nodeId,
         userText: content,
         mode: navMode === "旁白" ? "narr" : "chat",
         myRole,
@@ -358,8 +376,8 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
       let rolledBack = userMsgId == null;
       try {
         if (userMsgId != null) {
-          await invoke("delete_message", { storyId: String(currentStory.id), messageId: userMsgId });
-          await loadTimelineAndMessages(currentStory.id, node.id);
+          await invoke("delete_message", { storyId: String(storyId), messageId: userMsgId });
+          await loadTimelineAndMessages(storyId, nodeId);
           rolledBack = true;
         }
       } catch (e2) {
@@ -394,28 +412,19 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
     }
   };
 
-  // 手机端递过来的消息（feat/ios-remote，2026-12-02）。
+  // 手机端递过来的消息（feat/ios-remote，2026-12-07 改成"登记交接"）。
   //
-  // 服务端收到手机的 POST 后**不自己生成**，而是 emit 一条 `mobile-send`，
-  // 由这里复用**整条现有链路**去发（敏感词过滤、#标签、@聚焦、导演指令、生成、写库、关系分析）。
-  // 这样手机上发的话和桌面上发的话走的是同一套逻辑，参数也不可能传错。
+  // 监听**不在这里**：`useGeneration` 只在剧情页挂载，用户去「设置 → 手机连接」看配对码时
+  // 这个组件根本没渲染 → 手机发来的消息没人接（E-UI-41 实测）。
+  // 现在 `mobile-send` 由 App 层的 `useMobileBridge` 常驻监听，需要时先把桌面切到那个故事，
+  // 再通过这里登记的函数把话交进来 —— 走的还是**整条现有链路**（敏感词、#标签、@聚焦、
+  // 导演指令、生成、写库、关系分析），手机上发的话和桌面上发的话完全同一套逻辑。
   //
-  // `requestId` 必须原样传下去：手机 POST 已经拿它登记了生成总线，手机的 SSE 事件和停止按钮
+  // `requestId` 必须原样传下去：手机 POST 已经拿它登记了生成总线，手机的 SSE 和停止按钮
   // 都对着这个 id。漏传（或在这里另生成一个）→ 手机的流全丢 + 总线卡死（E-UI-38）。
-  const sendRef = useRef(sendMessage);
-  sendRef.current = sendMessage;
-  useEffect(() => {
-    let alive = true;
-    let un: (() => void) | undefined;
-    void listen<{ text: string; requestId?: string }>("mobile-send", (e) => {
-      if (alive) void sendRef.current(e.payload.text, e.payload.requestId);
-    }).then((f) => {
-      un = f;
-    });
-    return () => {
-      alive = false;
-      un?.();
-    };
+  phoneSender.current = sendMessage;
+  useEffect(() => () => {
+    phoneSender.current = null;
   }, []);
 
   return { sendMessage, stopGeneration };

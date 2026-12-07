@@ -572,6 +572,12 @@ pub const COMMANDS: &[Cmd] = &[
         name: "cancel_generation",
         domain: Domain::Write,
     },
+    // 2026-12-07（E-UI-39）：把"桌面没接这条手机消息"的理由推给手机。
+    // 不改数据，但它会让手机上那条生成的**状态**结束，所以归 Write 域。
+    Cmd {
+        name: "mobile_reject",
+        domain: Domain::Write,
+    },
     Cmd {
         name: "create_branch",
         domain: Domain::Write,

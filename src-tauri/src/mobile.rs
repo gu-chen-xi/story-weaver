@@ -36,8 +36,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::Emitter;
 
-/// 手机页（内联 HTML，零构建 —— 不跟桌面那 36 个页面共用前端）
-const PAGE: &str = include_str!("mobile_page.html");
+/// 手机页（`src-tauri/mobile-ui/`，编译期拼成一个 HTML —— 不跟桌面那 36 个页面共用前端）
 
 /// 监听端口。挑一个不常用的，避免和 Ollama(11434) / 立绘服务(7860) 撞。
 const PORT: u16 = 17321;
@@ -258,6 +257,35 @@ pub async fn start() {
     }
 }
 
+/// 手机端页面：**编译期**把 `mobile-ui/` 拼成一个 HTML。
+///
+/// 为什么拼成一个而不是分发多个文件：手机浏览器缓存很凶 —— 分文件会出现
+/// "新的 html + 旧缓存的 js"，页面直接崩；拼成一次响应就没有版本错位。
+/// 顺序 = 文件名前缀（00/10/20/30/40/90）；加文件要同步下面的列表（有测试守着）。
+///
+/// 这个目录**只管渲染**：数据、生成、写库全在电脑那边（见设计文档）。
+fn page_html() -> &'static str {
+    static PAGE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PAGE.get_or_init(|| {
+        const JS: &[&str] = &[
+            include_str!("../mobile-ui/js/00-core.js"),
+            include_str!("../mobile-ui/js/10-pair.js"),
+            include_str!("../mobile-ui/js/20-stories.js"),
+            include_str!("../mobile-ui/js/30-days.js"),
+            include_str!("../mobile-ui/js/40-chat.js"),
+            include_str!("../mobile-ui/js/90-boot.js"),
+        ];
+        let mut js = String::new();
+        for part in JS {
+            js.push_str(part);
+            js.push('\n');
+        }
+        include_str!("../mobile-ui/index.html")
+            .replace("/*__APP_CSS__*/", include_str!("../mobile-ui/app.css"))
+            .replace("/*__APP_JS__*/", &js)
+    })
+}
+
 async fn page() -> impl IntoResponse {
     (
         StatusCode::OK,
@@ -269,7 +297,7 @@ async fn page() -> impl IntoResponse {
                 "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: portrait: http://portrait.localhost; connect-src 'self'",
             ),
         ],
-        PAGE,
+        page_html(),
     )
 }
 
@@ -559,21 +587,22 @@ async fn send_message(
             .into_response();
     }
 
-    // 兜底（E-UI-38）：桌面**没接住**这条时（比如窗口停在首页，「临时输入框」没挂载，
-    // 那个 `mobile-send` 监听压根不在场），总线上会留一条永远不动的登记 →
-    // 手机永远"正在生成"、再发永远 409。8 秒后确认还没人真的开始生成就收掉并说明原因。
-    // 判据用 gen_cancel 的登记表：真正开生成的第一件事就是 `register(request_id)`。
+    // 兜底（E-UI-38 / E-UI-41）：这条消息桌面**一直没开始生成**时，别让总线永远挂着
+    // （挂着 = 手机永远"正在生成"、再发永远 409）。判据用 gen_cancel 的登记表：
+    // 真正开生成的第一件事就是 `register(request_id)`。
+    // 2026-12-07 起 `mobile-send` 由 App 层常驻监听，所以"没人接"已经很少见 ——
+    // 20 秒还等不到，多半是界面卡住/故事打不开，宁可撤回并说明，也不让手机干等。
     {
         let rid = request_id.clone();
         tokio::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+            tokio::time::sleep(std::time::Duration::from_secs(20)).await;
             let still_mine = crate::gen_bus::running()
                 .map(|(_, r)| r == rid)
                 .unwrap_or(false);
             if still_mine && !crate::gen_cancel::is_running(&rid) {
                 crate::gen_bus::fail(
                     &rid,
-                    "电脑上没接住这条消息（可能停在了首页）—— 在电脑上打开这个故事再发",
+                    "电脑 20 秒内没有开始生成（可能界面卡住了）—— 这条先撤回，稍后再发",
                 );
             }
         });
@@ -693,6 +722,51 @@ mod tests {
         assert!(csp.contains("default-src 'self'"), "手机页缺少 CSP：{csp}");
         let body = r.text().await.unwrap();
         assert!(body.contains("手机端"), "页面内容异常");
+    }
+
+    /// 手机页的拼装契约（2026-12-07）：`mobile-ui/js/` 里的每个屏模块都必须真的进了页面，
+    /// 而且**顺序 = 文件名前缀**（00/10/20/30/40/90）。
+    ///
+    /// 为什么守着：拼装列表是手写的，漏一个文件不会报错 —— 页面上只是"少了一屏"，
+    /// 或者某个函数突然 undefined（白屏）。这条测试让"加文件忘了登记"立刻红。
+    #[test]
+    fn page_inlines_every_mobile_ui_module_in_order() {
+        let page = page_html();
+        assert!(
+            !page.contains("__APP_CSS__") && !page.contains("__APP_JS__"),
+            "占位符没被替换（壳里还是 /*__APP_CSS__*/ 之类）"
+        );
+        assert!(page.contains("id=\"scr-chat\""), "手机页缺少剧情屏");
+
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mobile-ui/js");
+        let mut files: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap_or_else(|e| panic!("读不到 {}：{e}", dir.display()))
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("js"))
+            .collect();
+        files.sort();
+        assert!(
+            files.len() >= 5,
+            "手机端 JS 模块太少，是不是目录搬错了：{files:?}"
+        );
+
+        let mut last = 0usize;
+        for f in &files {
+            let src = std::fs::read_to_string(f).unwrap_or_default();
+            let at = page.find(&src).unwrap_or_else(|| {
+                panic!(
+                    "页面里没有 {} —— 忘了加进 page_html() 的 JS 列表？",
+                    f.display()
+                )
+            });
+            assert!(
+                at >= last,
+                "{} 的拼装顺序不对（应严格按文件名前缀排）",
+                f.display()
+            );
+            last = at;
+        }
     }
 
     /// 只读边界：写操作/删库/Key 这些**根本没有路由**。
