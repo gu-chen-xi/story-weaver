@@ -112,3 +112,98 @@ export function parseScriptBlocks(content, charNames = []) {
   }
   return blocks;
 }
+
+// ===== 气泡里不该出现的"协议行"（2026-12-07 从 parse.ts / failure.ts 搬来，两边共用）=====
+
+/** 流式失败标记：后端在已生成正文末尾追加 `〔失败原因〕xxx`，正文要剥掉、界面单独显示 */
+export const FAIL_MARK = "〔失败原因〕";
+
+/** 正文部分（去掉失败原因段） */
+export function stripFailure(content) {
+  const s = String(content || "");
+  const i = s.indexOf(FAIL_MARK);
+  return i < 0 ? s : s.slice(0, i);
+}
+
+/** 失败原因（没有则 null） */
+export function failureOf(content) {
+  const s = String(content || "");
+  const i = s.indexOf(FAIL_MARK);
+  if (i < 0) return null;
+  return s.slice(i + FAIL_MARK.length).trim() || "未知原因";
+}
+
+/** 导演代价协议标记；改这里要同步改 `src-tauri/src/director.rs` 的 COST_TAG */
+export const COST_TAG = "〔导演代价〕";
+
+/**
+ * 末尾「协议区」的起始行号：从最后一行往上跳过空行、导演代价行、态度标记行，
+ * 遇到正文就停。与后端 `memory::protocol_block_start` 同一口径。
+ *
+ * 为什么要"协议区"而不是"最后一行"：同一轮里两条协议都要写（态度 + 代价），
+ * 谁在前谁在后都可能 —— 2026-10-27 实测里收据被态度标记挤到倒数第二行，只认最后一行就会漏账。
+ */
+function protocolBlockStart(lines) {
+  let start = lines.length;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const t = lines[i].trim();
+    if (t === "" || t.startsWith(COST_TAG) || isStanceMarkerLine(t)) {
+      start = i;
+      continue;
+    }
+    break;
+  }
+  return start;
+}
+
+/**
+ * 剥掉回复**末尾协议区**的导演代价行（只认末尾协议区，和后端 strip_receipt 同规则）。
+ *
+ * 为什么不 filter 全部行：正文中间出现同名字样是剧情文本（"她在账本上写〔导演代价〕…"），
+ * 删掉就是改用户的剧情。只有末尾那一行属于协议。
+ */
+export function stripCostMarker(content) {
+  const text = String(content || "");
+  const lines = text.split("\n");
+  const start = protocolBlockStart(lines);
+  if (start >= lines.length) return text;
+  const kept = lines.filter((l, i) => !(i >= start && l.trim().startsWith(COST_TAG)));
+  const rest = kept.join("\n").trim();
+  // 剥完变空（模型只写了协议行）→ 退回原文：宁可多一行，也不要存一条空气泡
+  return rest || text;
+}
+
+/**
+ * 这一整行是不是表态标记 —— **只判形状，不判值**（容忍全角/半角冒号与首尾标点）。
+ *
+ * 2026-10-27 实测：模型自创过「〔态度 冷淡〕」这种表外值。解析可以不认（退回台词打分），
+ * 但**展示必须剥掉** —— 否则气泡里会冒出一个小方块，用户不知道那是什么。
+ */
+export function isStanceMarkerLine(line) {
+  const t = String(line || "").trim().replace(/^[。.,，！!\s]+|[。.,，！!\s]+$/g, "");
+  return t.length <= 24 && t.startsWith("〔态度") && t.endsWith("〕");
+}
+
+/** 剥掉 AI 回复里的「表态标记」行（`〔态度:接受〕` / `〔态度:拒绝〕`） */
+export function stripStanceMarker(content) {
+  return String(content || "")
+    .split("\n")
+    .filter((line) => !isStanceMarkerLine(line))
+    .join("\n")
+    .trim();
+}
+
+/**
+ * 一条消息正文在气泡里该长什么样：剥失败段 → 剥导演代价 → 剥态度标记 → （可选）打码。
+ *
+ * 这就是桌面 `StoryPanel` 的 `cleanBody`，**手机端也调它** —— 以前手机直接显示原文，
+ * 会把 `〔态度:接受〕` 这类协议行漏在气泡里（E-UI-42）。
+ *
+ * @param {string} content
+ * @param {(s: string) => string} [mask] 打码函数（桌面传 `sanitizeText`；不传 = 不打码）
+ * @returns {string}
+ */
+export function cleanBubbleBody(content, mask) {
+  const stripped = stripCostMarker(stripStanceMarker(stripFailure(content)));
+  return typeof mask === "function" ? mask(stripped) : stripped;
+}

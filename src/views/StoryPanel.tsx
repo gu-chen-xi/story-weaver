@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import type { AppView } from "../types";
-import { parseDirector, parseScriptBlocks, stripCostMarker, stripDirector, stripStanceMarker } from "../lib/parse";
+import { cleanBubbleBody, parseDirector, parseScriptBlocks, stripCostMarker, stripDirector, stripStanceMarker } from "../lib/parse";
 import { findSensitive, sanitizeText } from "../lib/sensitive";
 import { T } from "../theme";
 import { Icon } from "../components/icons";
@@ -16,7 +16,7 @@ import type { BranchDto, Character, PardonRequest, Story, TimelineNodeDto } from
 import { invoke } from "@tauri-apps/api/core";
 import { expectedError, reportError } from "../lib/errors";
 import { useConfirm } from "../confirm";
-import { failureOf, stripFailure } from "../lib/failure";
+import { failureOf } from "../lib/failure";
 
 // 气泡正文的**唯一显示出口**：剥掉导演/代价/立场标记之后，再过一遍敏感词掩码。
 // 为什么渲染层还要再做一次（2026-11-01）：
@@ -26,7 +26,9 @@ import { failureOf, stripFailure } from "../lib/failure";
 // 2026-11-04：流式失败时后端把「〔失败原因〕xxx」追加在正文末尾 ——
 // 正文里要剥掉这一段（它不进正文），单独用红色小字显示在气泡底部。
 
-const cleanBody = (content: string) => sanitizeText(stripCostMarker(stripStanceMarker(stripFailure(content))));
+// 2026-12-07：这串组合搬进 `messageBubbles.js::cleanBubbleBody`（**手机端也调它**），
+// 两边看到的正文从此一致；这里只把打码函数传进去。
+const cleanBody = (content: string) => cleanBubbleBody(content, sanitizeText);
 
 export type ViewName = AppView;
 

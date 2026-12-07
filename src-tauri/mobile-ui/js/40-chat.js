@@ -17,11 +17,13 @@ function scrollChatToBottom() {
 
 /** assistant 正文按「消息泡」规则分块 —— 规则来自 `messageBubbles.js`（**桌面共用同一份**）。
  *
- * 这里只负责把块画出来：类型 → class（和桌面 StoryPanel 的配色/字号一一对应），
- * 文本一律走 textContent，永不拼 HTML。
+ * 进来先过 `cleanBubbleBody`：剥掉〔失败原因〕/〔导演代价〕/〔态度:…〕这些协议行，
+ * 再把敏感词打码成 *** —— 和桌面 StoryPanel 的 `cleanBody` 是同一套（E-UI-42）。
+ * 这里只负责把块画出来：类型 → class（和桌面配色/字号一一对应），文本一律 textContent。
  */
 function renderAssistantBody(container, text) {
-  for (const b of parseScriptBlocks(String(text || ''), [])) {
+  const body = cleanBubbleBody(String(text || ''), maskSensitive);
+  for (const b of parseScriptBlocks(body, [])) {
     const div = document.createElement('div');
     if (b.type === 'speaker') {
       div.className = 'line-speaker';
@@ -83,8 +85,19 @@ function renderMessages(msgs) {
     }
     const isUser = m.role === 'user';
     appendBubble(isUser ? 'user' : 'assistant', (bubble) => {
-      if (isUser) bubble.textContent = m.content;
+      // 用户气泡也过一遍（打码 + 剥协议行）—— 和桌面 StoryPanel 的 cleanBody 同一套
+      if (isUser) bubble.textContent = cleanBubbleBody(m.content, maskSensitive);
       else renderAssistantBody(bubble, m.content);
+      // 失败原因被 cleanBubbleBody 剥掉了，单独用红字补在气泡底部（和桌面一致）
+      if (!isUser) {
+        const why = failureOf(m.content);
+        if (why) {
+          const f = document.createElement('div');
+          f.className = 'fail';
+          f.textContent = '⚠ 失败原因：' + why;
+          bubble.appendChild(f);
+        }
+      }
     });
   }
   scrollChatToBottom();
@@ -218,7 +231,7 @@ async function sendMessage() {
   $('input').value = '';
   setBusy(true, '电脑');
   appendBubble('user', (bubble) => {
-    bubble.textContent = text;
+    bubble.textContent = cleanBubbleBody(text, maskSensitive);
   });
   scrollChatToBottom();
 

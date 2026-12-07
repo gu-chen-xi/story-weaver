@@ -16,8 +16,11 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const UI_DIR = path.join(__dirname, "..", "src-tauri", "mobile-ui");
-/** 桌面与手机端**共用**的消息泡规则（手机页编译期内联，桌面 TS 直接 import）。 */
-const SHARED_BUBBLES = path.join(__dirname, "..", "src", "lib", "messageBubbles.js");
+/** 桌面与手机端**共用**的模块（手机页编译期内联，桌面 TS 直接 import）。顺序同 Rust。 */
+const SHARED_MODULES = [
+  path.join(__dirname, "..", "src", "lib", "sensitiveShared.js"),
+  path.join(__dirname, "..", "src", "lib", "messageBubbles.js"),
+];
 
 /** 屏模块（按文件名前缀排序 —— 和 Rust 的拼装顺序一致）。 */
 function jsModules() {
@@ -34,7 +37,10 @@ test("手机页：拼起来的脚本必须以 module 语法通过检查（防白
   assert.ok(mods.length >= 5, `手机端 JS 模块太少，目录被搬坏了？${mods.map((m) => m.name)}`);
   // 手机页是 `<script type="module">`：共享模块用 ESM `export`，所以**不能**用 new Function
   // （那是 script 语法），要按模块检查。顺序 = 共享模块在最前，然后文件名前缀。
-  const source = [fs.readFileSync(SHARED_BUBBLES, "utf8"), ...mods.map((m) => m.src)].join("\n");
+  const source = [
+    ...SHARED_MODULES.map((p) => fs.readFileSync(p, "utf8")),
+    ...mods.map((m) => m.src),
+  ].join("\n");
   const tmp = path.join(os.tmpdir(), `sw-mobile-page-${process.pid}.mjs`);
   fs.writeFileSync(tmp, source, "utf8");
   try {
@@ -52,6 +58,10 @@ test("手机端：消息泡必须走共享规则，不许自己再写一套", ()
   assert.ok(
     chat.includes("parseScriptBlocks("),
     "40-chat.js 必须调用共享的 parseScriptBlocks（分块规则只能有一份）",
+  );
+  assert.ok(
+    chat.includes("cleanBubbleBody(") && chat.includes("maskSensitive"),
+    "40-chat.js 必须用共享的 cleanBubbleBody + maskSensitive（协议标记/打码也不能各写一套）",
   );
   // 旧实现自己写了两条正则：`/^\[[^\]]+\]/`（[角色名]台词）和 `/^（.*）$/`（整行动作）
   assert.ok(!chat.includes("[^\\]]"), "40-chat.js 里不该再有自己写的 [角色名] 正则");

@@ -268,8 +268,9 @@ fn page_html() -> &'static str {
     static PAGE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     PAGE.get_or_init(|| {
         const JS: &[&str] = &[
-            // 消息泡规则：**桌面和手机端共用同一份源码**（纯 ESM，零依赖）。
-            // 手机页是 module 脚本，内联在最前面 → 后面的屏代码直接用 `parseScriptBlocks`。
+            // 敏感词打码内核 + 消息泡规则：**桌面和手机端共用同一份源码**（纯 ESM，零依赖）。
+            // 手机页是 module 脚本，内联在最前面 → 后面的屏代码直接用 `maskSensitive` / `cleanBubbleBody`。
+            include_str!("../../src/lib/sensitiveShared.js"),
             include_str!("../../src/lib/messageBubbles.js"),
             include_str!("../mobile-ui/js/00-core.js"),
             include_str!("../mobile-ui/js/10-pair.js"),
@@ -754,18 +755,28 @@ mod tests {
             "手机端 JS 模块太少，是不是目录搬错了：{files:?}"
         );
 
-        // 共享的消息泡规则（桌面 + 手机同一份源码）必须在**所有屏模块之前**内联，
-        // 而且只能出现一次 —— 屏代码直接调 `parseScriptBlocks`，顺序错了就是 undefined。
-        let shared = include_str!("../../src/lib/messageBubbles.js");
-        assert_eq!(
-            page.matches(shared).count(),
-            1,
-            "src/lib/messageBubbles.js 在页面里出现了不止一次"
-        );
-        let mut last = page
-            .find(shared)
-            .expect("页面里没有 src/lib/messageBubbles.js —— 手机端会退回自己的一套分块规则")
-            + 1;
+        // 共享模块（桌面 + 手机同一份源码）必须在**所有屏模块之前**内联，而且各自只能出现一次 ——
+        // 屏代码直接调 `cleanBubbleBody` / `parseScriptBlocks`，顺序错了就是 undefined。
+        let shared: &[&str] = &[
+            include_str!("../../src/lib/sensitiveShared.js"),
+            include_str!("../../src/lib/messageBubbles.js"),
+        ];
+        let mut last = 0usize;
+        for src in shared {
+            assert_eq!(
+                page.matches(src).count(),
+                1,
+                "共享模块在页面里出现了不止一次（或没出现）"
+            );
+            let at = page
+                .find(src)
+                .expect("页面里缺少共享模块 —— 手机端会退回自己的一套规则");
+            assert!(
+                at >= last,
+                "共享模块的拼装顺序不对（sensitive 要在 bubbles 前面）"
+            );
+            last = at + 1;
+        }
 
         for f in &files {
             let src = std::fs::read_to_string(f).unwrap_or_default();

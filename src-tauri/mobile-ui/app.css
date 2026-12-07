@@ -151,6 +151,8 @@ body {
   color: var(--accent); background: rgba(255, 122, 24, .14);
   padding: 1px 8px; border-radius: 9px; margin-right: 8px; vertical-align: 1px;
 }
+/* 失败原因（正文里已剥掉，单独红字补在气泡底部 —— 和桌面一致） */
+.fail { margin-top: 8px; font-size: 11.5px; line-height: 1.7; color: var(--danger); }
 .tod { font-size: 10.5px; color: var(--text3); margin: 2px 0 10px; text-align: center; }
 .typing { color: var(--text3); font-size: 12px; }
 

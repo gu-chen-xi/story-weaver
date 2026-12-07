@@ -115,53 +115,15 @@ export const fmtNum = (n: number) => n.toLocaleString();
 
 
 // ===== 导演代价（沉浸对话专用，2026-10-27）=====
-// 格式：〔导演代价〕类型：理由（AI 回复的**最后一行**）；后端 director.rs 解析、算分、记账。
-// 这一行只给软件对账用 —— 气泡 / 编辑框 / 导出都不该出现它（和〔态度:…〕同一个待遇）。
+// 格式：〔导演代价〕类型：理由（AI 回复的末尾协议区）；后端 director.rs 解析、算分、记账。
+// 剥离规则在 `messageBubbles.js`（**桌面与手机端共用**）—— 这里只 re-export，别抄实现。
 
-/** 协议标记；改这里要同步改 `src-tauri/src/director.rs` 的 COST_TAG */
-export const COST_TAG = "〔导演代价〕";
+export { COST_TAG, stripCostMarker } from "./messageBubbles.js";
 
-/**
- * 剥掉回复**最后一行**的导演代价协议行（只认最后一行，和后端 strip_receipt 同规则）。
- *
- * 为什么不 filter 全部行：正文中间出现同名字样是剧情文本（"她在账本上写〔导演代价〕…"），
- * 删掉就是改用户的剧情。只有末尾那一行属于协议。
- */
 /** 文本最后一个非空行（赦免盒子里显示"她的最后一句"） */
 export function lastLineOf(text: string): string {
   const lines = (text || "").split("\n").map((l) => l.trim()).filter(Boolean);
   return lines.length ? lines[lines.length - 1] : "";
-}
-
-export function stripCostMarker(content: string): string {
-  const text = content || "";
-  const lines = text.split("\n");
-  const start = protocolBlockStart(lines);
-  if (start >= lines.length) return text;
-  const kept = lines.filter((l, i) => !(i >= start && l.trim().startsWith(COST_TAG)));
-  const rest = kept.join("\n").trim();
-  // 剥完变空（模型只写了协议行）→ 退回原文：宁可多一行，也不要存一条空气泡
-  return rest || text;
-}
-
-/**
- * 末尾「协议区」的起始行号：从最后一行往上跳过空行、导演代价行、态度标记行，
- * 遇到正文就停。与后端 `memory::protocol_block_start` 同一口径。
- *
- * 为什么要"协议区"而不是"最后一行"：同一轮里两条协议都要写（态度 + 代价），
- * 谁在前谁在后都可能 —— 2026-10-27 实测里收据被态度标记挤到倒数第二行，只认最后一行就会漏账。
- */
-function protocolBlockStart(lines: string[]): number {
-  let start = lines.length;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const t = lines[i].trim();
-    if (t === "" || t.startsWith(COST_TAG) || isStanceMarkerLine(t)) {
-      start = i;
-      continue;
-    }
-    break;
-  }
-  return start;
 }
 
 export function computeBudget(dbg: DebugLike | null, ctxWindow: number): BudgetComputed {
@@ -190,29 +152,9 @@ export function computeBudget(dbg: DebugLike | null, ctxWindow: number): BudgetC
   return { sysSections, tailSection, history, lastUser, priorHistory, sysTokens, histTokens, userTokens, usedTokens, usedRecalculated, inputBudget, remain, pctUsed };
 }
 
-/**
- * 剥掉 AI 回复末尾的「表态标记」（`〔态度:接受〕` / `〔态度:拒绝〕`）。
- *
- * 标记是**协议**：只在回复最后一行、只给软件判定用（记忆卡用它定"接受/拒绝"），
- * 用户不该看见它，编辑框里也不该带它 —— 否则用户一改就把它删了，判定就退化成猜。
- *
- * 和后端 `memory::strip_marker` 同一套规则：整行匹配、行长 ≤ 24。
- */
-export function stripStanceMarker(content: string): string {
-  return content
-    .split("\n")
-    .filter((line) => !isStanceMarkerLine(line))
-    .join("\n")
-    .trim();
-}
-
-/**
- * 这一整行是不是表态标记 —— **只判形状，不判值**（容忍全角/半角冒号与首尾标点）。
- *
- * 2026-10-27 实测：模型自创过「〔态度 冷淡〕」这种表外值。解析可以不认（退回台词打分），
- * 但**展示必须剥掉** —— 否则气泡里会冒出一个小方块，用户不知道那是什么。
- */
-export function isStanceMarkerLine(line: string): boolean {
-  const t = line.trim().replace(/^[。.,，！!\s]+|[。.,，！!\s]+$/g, "");
-  return t.length <= 24 && t.startsWith("〔态度") && t.endsWith("〕");
-}
+// 态度标记 / 气泡正文清洗：实现同样在 `messageBubbles.js`（桌面与手机端共用）。
+export {
+  cleanBubbleBody,
+  isStanceMarkerLine,
+  stripStanceMarker,
+} from "./messageBubbles.js";
