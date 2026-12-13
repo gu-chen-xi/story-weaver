@@ -63,6 +63,10 @@ test("手机端：消息泡必须走共享规则，不许自己再写一套", ()
     chat.includes("cleanBubbleBody(") && chat.includes("maskSensitive"),
     "40-chat.js 必须用共享的 cleanBubbleBody + maskSensitive（协议标记/打码也不能各写一套）",
   );
+  assert.ok(
+    chat.includes("stripDirector("),
+    "用户气泡必须剥掉〔导演指令〕前缀（桌面 stripDirector，共用同一份规则）",
+  );
   // 旧实现自己写了两条正则：`/^\[[^\]]+\]/`（[角色名]台词）和 `/^（.*）$/`（整行动作）
   assert.ok(!chat.includes("[^\\]]"), "40-chat.js 里不该再有自己写的 [角色名] 正则");
   assert.ok(!chat.includes("^（"), "40-chat.js 里不该再有自己写的整行括号动作判断");

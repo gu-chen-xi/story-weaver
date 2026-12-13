@@ -1,7 +1,7 @@
 // 纯函数：解析 / 格式化 / 预算计算。
 // 这些函数**不碰 React、不碰 invoke**，因此可以单独测、也可以被其它模块复用。
 
-import { DIRECTOR_TAG_RE, SECTION_COLORS, EVENT_LABEL, REL_STATES } from "../constants";
+import { SECTION_COLORS, EVENT_LABEL, REL_STATES } from "../constants";
 import { T } from "../theme";
 import { expectedError } from "./errors";
 import type { ScriptBlock, DebugMessage, PromptSection, DebugLike, BudgetComputed } from "../types";
@@ -89,21 +89,8 @@ export const sectionColor = (name: string) => {
 export const normRelState = (s: string) => (REL_STATES as readonly string[]).includes(s) ? s : "稳定";
 
 // ===== 导演指令（沉浸对话专用）=====
-// 格式：〔导演指令〕<指令内容>（可多行）\n\n<用户正文>；后端按同一前缀剥离，改这里要同步改 relations.rs 的 DIRECTOR_TAG
-
-export function parseDirector(text: string): string {
-  const t = (text || "").replace(/^\s+/, "");
-  if (!DIRECTOR_TAG_RE.test(t)) return "";
-  return t.replace(DIRECTOR_TAG_RE, "").split(/\n{2,}/)[0].trim();
-}
-/** 去掉导演指令行，只留用户正文（气泡正文 / 剧本渲染用） */
-
-export function stripDirector(text: string): string {
-  const t = (text || "").replace(/^\s+/, "");
-  if (!DIRECTOR_TAG_RE.test(t)) return text || "";
-  const rest = t.replace(DIRECTOR_TAG_RE, "").split(/\n{2,}/);
-  return rest.length > 1 ? rest.slice(1).join("\n\n").trim() : "";
-}
+// 前缀与剥离规则在 `messageBubbles.js`（桌面与手机端共用）—— 这里只 re-export。
+export { DIRECTOR_TAG, DIRECTOR_TAG_RE, parseDirector, stripDirector } from "./messageBubbles.js";
 
 /** 演进事件 key → 界面中文名 */
 export const eventLabel = (k: string) => EVENT_LABEL[k] || "其它事件";

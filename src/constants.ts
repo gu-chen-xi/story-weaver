@@ -73,9 +73,8 @@ export const REL_STATE_HINT: Record<string, string> = {
   "紧张": "容易升级为争执",
   "破裂": "出现回避、断绝、伤害性言行",
 };
-export const DIRECTOR_TAG = "〔导演指令〕";
-
-export const DIRECTOR_TAG_RE = /^\s*〔导演指令〕/;
+// 导演指令前缀（2026-12-07）：定义搬到 `lib/messageBubbles.js`，桌面与手机端共用同一份。
+export { DIRECTOR_TAG, DIRECTOR_TAG_RE } from "./lib/messageBubbles.js";
 export const EVENT_LABEL: Record<string, string> = {
   confession: "表白", acceptance: "接受", rejection: "拒绝", care: "关心", conflict: "冲突",
   promise: "承诺", sacrifice: "守护", betrayal: "伤害",

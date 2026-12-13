@@ -85,8 +85,9 @@ function renderMessages(msgs) {
     }
     const isUser = m.role === 'user';
     appendBubble(isUser ? 'user' : 'assistant', (bubble) => {
-      // 用户气泡也过一遍（打码 + 剥协议行）—— 和桌面 StoryPanel 的 cleanBody 同一套
-      if (isUser) bubble.textContent = cleanBubbleBody(m.content, maskSensitive);
+      // 用户气泡也过一遍（剥协议行 + 打码 + 去掉〔导演指令〕前缀）——
+      // 和桌面 StoryPanel 的 `stripDirector(cleanBody(...))` 完全同一套
+      if (isUser) bubble.textContent = stripDirector(cleanBubbleBody(m.content, maskSensitive));
       else renderAssistantBody(bubble, m.content);
       // 失败原因被 cleanBubbleBody 剥掉了，单独用红字补在气泡底部（和桌面一致）
       if (!isUser) {
@@ -231,7 +232,7 @@ async function sendMessage() {
   $('input').value = '';
   setBusy(true, '电脑');
   appendBubble('user', (bubble) => {
-    bubble.textContent = cleanBubbleBody(text, maskSensitive);
+    bubble.textContent = stripDirector(cleanBubbleBody(text, maskSensitive));
   });
   scrollChatToBottom();
 

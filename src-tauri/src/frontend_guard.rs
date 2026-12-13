@@ -20,6 +20,9 @@ mod tests {
     const THEME_TS: &str = include_str!("../../src/theme.ts");
     const CONSTANTS_TS: &str = include_str!("../../src/constants.ts");
     const PARSE_TS: &str = include_str!("../../src/lib/parse.ts");
+    // 2026-12-07：桌面与手机端共用的两份纯函数源码（手机页编译期内联，桌面 TS import）
+    const MESSAGE_BUBBLES_JS: &str = include_str!("../../src/lib/messageBubbles.js");
+    const SENSITIVE_SHARED_JS: &str = include_str!("../../src/lib/sensitiveShared.js");
     const RICH_TSX: &str = include_str!("../../src/lib/rich.tsx");
     const TEMP_PAGE: &str = include_str!("../../src/views/TempPage.tsx");
     const COMPLIANCE_PAGE: &str = include_str!("../../src/views/CompliancePage.tsx");
@@ -284,7 +287,9 @@ mod tests {
             ("types.ts", TYPES_TS, 100),
             ("theme.ts", THEME_TS, 20),
             ("constants.ts", CONSTANTS_TS, 80),
-            ("lib/parse.ts", PARSE_TS, 150),
+            // 2026-12-07：消息泡/协议行/导演前缀都抽到 lib/messageBubbles.js（桌面+手机共用），
+            // parse.ts 从 150 行降到 147 —— 下限跟着下调（只许往下，别借机把内容抄回去）。
+            ("lib/parse.ts", PARSE_TS, 140),
             ("lib/rich.tsx", RICH_TSX, 10),
             ("views/TempPage.tsx", TEMP_PAGE, 40),
             ("views/CompliancePage.tsx", COMPLIANCE_PAGE, 120),
@@ -367,6 +372,9 @@ mod tests {
             ("views/DayStrip.tsx", DAY_STRIP, 60),
             ("lib/timelineSegments.ts", TIMELINE_SEGMENTS, 200),
             ("lib/timelineNodes.ts", TIMELINE_NODES, 120),
+            // 桌面 + 手机共用的两份源码：被掏空 = 两边一起退化，必须守着
+            ("lib/messageBubbles.js", MESSAGE_BUBBLES_JS, 150),
+            ("lib/sensitiveShared.js", SENSITIVE_SHARED_JS, 120),
         ];
         for (name, src, min) in checks {
             let n = lines_of(src);
@@ -396,6 +404,8 @@ mod tests {
             ("views/DayStrip.tsx", DAY_STRIP),
             ("lib/timelineSegments.ts", TIMELINE_SEGMENTS),
             ("lib/timelineNodes.ts", TIMELINE_NODES),
+            ("lib/messageBubbles.js", MESSAGE_BUBBLES_JS),
+            ("lib/sensitiveShared.js", SENSITIVE_SHARED_JS),
         ] {
             assert!(
                 src.contains("export "),

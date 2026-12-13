@@ -113,6 +113,32 @@ export function parseScriptBlocks(content, charNames = []) {
   return blocks;
 }
 
+// ===== 导演指令前缀（2026-12-07 从 constants.ts / parse.ts 搬来，两边共用）=====
+// 格式：〔导演指令〕<指令内容>（可多行）\n\n<用户正文>；后端按同一前缀剥离，
+// 改这里要同步改 `src-tauri/src/relations.rs` 的 DIRECTOR_TAG。
+
+/** 导演指令前缀（用户消息开头那一段） */
+export const DIRECTOR_TAG = "〔导演指令〕";
+
+/** 行首匹配（容忍前导空白） */
+export const DIRECTOR_TAG_RE = /^\s*〔导演指令〕/;
+
+/** 取出这一轮的导演指令内容（没有则空串） */
+export function parseDirector(text) {
+  const t = String(text || "").replace(/^\s+/, "");
+  if (!DIRECTOR_TAG_RE.test(t)) return "";
+  return t.replace(DIRECTOR_TAG_RE, "").split(/\n{2,}/)[0].trim();
+}
+
+/** 去掉导演指令段，只留用户正文（气泡正文 / 剧本渲染用） */
+export function stripDirector(text) {
+  const raw = String(text || "");
+  const t = raw.replace(/^\s+/, "");
+  if (!DIRECTOR_TAG_RE.test(t)) return raw;
+  const rest = t.replace(DIRECTOR_TAG_RE, "").split(/\n{2,}/);
+  return rest.length > 1 ? rest.slice(1).join("\n\n").trim() : "";
+}
+
 // ===== 气泡里不该出现的"协议行"（2026-12-07 从 parse.ts / failure.ts 搬来，两边共用）=====
 
 /** 流式失败标记：后端在已生成正文末尾追加 `〔失败原因〕xxx`，正文要剥掉、界面单独显示 */
