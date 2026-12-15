@@ -113,6 +113,7 @@ test("手机页：回前台要重拉、SSE 常驻、只画自己那天的流", (
   const chat = fs.readFileSync(path.join(UI_DIR, "js", "40-chat.js"), "utf8");
   assert.ok(chat.includes("isMyStream("), "手机只画属于当前节点的那份流（Start 带 storyId/nodeId）");
   assert.ok(chat.includes("state.pendingText"), "被拒/失败要把刚发的那句回填输入框");
+  assert.ok(chat.includes("addEventListener('changed'"), "要监听 changed —— 桌面删/改消息后手机重拉（E-UI-49）");
 });
 
 test("手机页：不许用 innerHTML（剧情是用户数据）", () => {

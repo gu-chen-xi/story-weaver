@@ -248,6 +248,17 @@ function connectEvents() {
     setDot('off');
     setBanner('已断开 · 确认电脑上的软件还在运行');
   });
+
+  // 2026-12-16（E-UI-49）：桌面删 / 改了消息 → 手机重拉自己正在看的那天
+  es.addEventListener('changed', (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      if (state.view !== 'chat') return;
+      if (String(d.storyId) !== String(state.storyId) || Number(d.nodeId) !== Number(state.nodeId)) return;
+      if ($('sendBtn').hidden) return; // 正在生成中：别把流式气泡刷掉（done 之后本来就会重拉）
+      void reloadMessages();
+    } catch (_) { /* 丢一条事件不值得打扰用户 */ }
+  });
 }
 
 function closeEvents() {

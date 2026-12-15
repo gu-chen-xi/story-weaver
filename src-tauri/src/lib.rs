@@ -1588,9 +1588,14 @@ async fn close_day(
 /// 第五批：删除单条消息（失败重发时撤掉孤儿用户消息 / 清理半截回复）
 #[tauri::command]
 async fn delete_message(storyId: String, messageId: i64) -> Result<(), String> {
-    timeline::delete_message(&storyId, messageId)
+    let node = timeline::delete_message(&storyId, messageId)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    // 2026-12-16（E-UI-49）：桌面删了消息 → 广播给手机；手机正在看那天就重拉
+    if let Some(node_id) = node {
+        crate::gen_bus::notify_changed(&storyId, node_id);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -1600,9 +1605,13 @@ async fn update_message(
     messageId: i64,
     content: String,
 ) -> Result<(), String> {
-    timeline::update_message(&storyId, messageId, &content)
+    let node = timeline::update_message(&storyId, messageId, &content)
         .await
         .map_err(|e| e.to_string())?;
+    // 2026-12-16（E-UI-49）：桌面改了消息 → 同样广播给手机
+    if let Some(node_id) = node {
+        crate::gen_bus::notify_changed(&storyId, node_id);
+    }
     // 2026-11-19：改历史剧情也算最近编辑
     if let Err(e) = db::touch_story(pool.inner(), &storyId).await {
         eprintln!("[lib] 更新故事最近编辑时间失败：{e}");

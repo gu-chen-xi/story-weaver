@@ -162,27 +162,39 @@ pub async fn create_message(
 /// 用途：请求失败时把**已经入库的那条用户消息**撤掉 ——
 /// 否则重发会在历史里留下两份一样的输入（"孤儿用户消息"）。
 /// 另外，取消生成留下的半截回复也可以用它清掉。
-pub async fn delete_message(story_id: &str, message_id: i64) -> Result<(), sqlx::Error> {
+/// 这条消息属于哪一天（不存在 → None）。删 / 改之后要广播给手机用（E-UI-49）。
+async fn node_of(pool: &sqlx::SqlitePool, message_id: i64) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT node_id FROM messages WHERE id = ?1")
+        .bind(message_id)
+        .fetch_optional(pool)
+        .await
+}
+
+/// 返回被删消息所在的节点 id（不存在 → None）—— 调用方据此广播 `changed` 给手机（E-UI-49）。
+pub async fn delete_message(story_id: &str, message_id: i64) -> Result<Option<i64>, sqlx::Error> {
     let pool = crate::story_db::open_story_pool(story_id).await?;
+    let node = node_of(&pool, message_id).await?;
     sqlx::query("DELETE FROM messages WHERE id = ?1")
         .bind(message_id)
         .execute(&pool)
         .await?;
-    Ok(())
+    Ok(node)
 }
 
+/// 返回被改消息所在的节点 id（不存在 → None）—— 调用方据此广播 `changed` 给手机（E-UI-49）。
 pub async fn update_message(
     story_id: &str,
     message_id: i64,
     content: &str,
-) -> Result<(), sqlx::Error> {
+) -> Result<Option<i64>, sqlx::Error> {
     let pool = crate::story_db::open_story_pool(story_id).await?;
+    let node = node_of(&pool, message_id).await?;
     sqlx::query("UPDATE messages SET content = ?1 WHERE id = ?2")
         .bind(content)
         .bind(message_id)
         .execute(&pool)
         .await?;
-    Ok(())
+    Ok(node)
 }
 
 #[cfg(test)]

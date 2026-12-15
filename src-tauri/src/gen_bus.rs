@@ -72,6 +72,12 @@ pub enum Event {
     Error {
         message: String,
     },
+    /// 桌面删了 / 改了消息（2026-12-16，E-UI-49）—— 手机据此重拉自己正在看的那天。
+    /// 和生成无关，不碰状态机。
+    Changed {
+        story_id: String,
+        node_id: i64,
+    },
 }
 
 impl Event {
@@ -83,6 +89,7 @@ impl Event {
             Event::Done { .. } => "done",
             Event::Cancel { .. } => "cancel",
             Event::Error { .. } => "error",
+            Event::Changed { .. } => "changed",
         }
     }
 
@@ -107,6 +114,11 @@ impl Event {
             }
             Event::Cancel { reason } => serde_json::json!({ "reason": reason }).to_string(),
             Event::Error { message } => serde_json::json!({ "message": message }).to_string(),
+            Event::Changed { story_id, node_id } => serde_json::json!({
+                "storyId": story_id,
+                "nodeId": node_id,
+            })
+            .to_string(),
         }
     }
 }
@@ -281,6 +293,15 @@ pub fn fail(request_id: &str, message: &str) {
     });
 }
 
+/// 桌面删了 / 改了某天的消息 → 广播 `changed`（2026-12-16，E-UI-49）。
+/// 和生成状态机无关（不碰 `state()`）；手机收到后只重拉自己正看的那天。
+pub fn notify_changed(story_id: &str, node_id: i64) {
+    let _ = tx().send(Event::Changed {
+        story_id: story_id.to_string(),
+        node_id,
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -428,5 +449,20 @@ mod tests {
         assert_eq!(e3.name(), "done");
         assert_eq!(running().map(|(o, _)| o), None, "结束后不该还占着");
         clear();
+    }
+
+    /// 2026-12-16（E-UI-49）：桌面删 / 改消息 → 广播 `changed`（带 storyId/nodeId）
+    #[test]
+    fn changed_notification_reaches_subscriber_with_target() {
+        let _g = guard();
+        clear();
+        let mut rx = subscribe();
+        notify_changed("s9", 12);
+        let ev = rx.try_recv().expect("应收到 changed");
+        assert_eq!(ev.name(), "changed");
+        let payload: serde_json::Value = serde_json::from_str(&ev.payload()).unwrap();
+        assert_eq!(payload["storyId"], "s9");
+        assert_eq!(payload["nodeId"], 12);
+        assert_eq!(running(), None, "changed 不该动生成状态");
     }
 }
