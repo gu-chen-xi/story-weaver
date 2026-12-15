@@ -13,11 +13,14 @@
 //!
 //! ## 并发规则（改之前先读设计文档）
 //!
+//! **2026-12-15 改（塘主定）**：不再"手机赢"。规则只有一条：**任何时候只允许一份生成；
+//! 另一边想发，必须先点「停止」**。哪边在发都一样，谁也不抢谁的。
+//!
 //! | 此刻 | 谁发起 | 结果 |
 //! |---|---|---|
 //! | 空闲 | 任一 | 开始 |
-//! | 桌面生成中 | **手机** | **取消桌面**（半截丢弃），手机开始 |
-//! | 手机生成中 | **桌面** | **拒绝**（`PhoneBusy`，桌面据此禁用发送按钮） |
+//! | 电脑生成中 | **手机** | **拒绝**（`DesktopBusy` —— 手机上看到"电脑正在发送，先等它说完"） |
+//! | 手机生成中 | **电脑** | **拒绝**（`PhoneBusy`） |
 //! | 同一端重复 | 任一 | 拒绝（`AlreadyRunning`） |
 //! | 同一条 `requestId` 再进来 | 任一 | **放行**（手机转发的桌面执行，归属不变） |
 //!
@@ -25,8 +28,8 @@
 //!
 //! * 广播**没有历史**：晚连上的人收不到之前推过的 delta。这正是用户要的
 //!   ——「刚连上时桌面正在生成就只看最终结果」（设计文档 §4 时刻 C）。
-//! * `try_begin` 里会调 `gen_cancel::cancel`。两把锁的获取顺序固定为 **总线 → 取消表**，
-//!   别处不要反过来（否则死锁）。
+//! * `Event::Start` 带 `storyId/nodeId`：手机据此判断"这条流是不是我正在看的那天"，
+//!   不是就别往当前屏上画（2026-12-15 实机反馈：电脑第 2 天发，手机第 1 天看到流式又消失）。
 
 use std::sync::{Mutex, OnceLock};
 use tokio::sync::broadcast;
@@ -51,11 +54,24 @@ impl Origin {
 /// 广播出去的事件。字段名要和设计文档 §3.1 对齐（手机端按这些名字解）。
 #[derive(Clone, Debug)]
 pub enum Event {
-    Start { origin: Origin, request_id: String },
-    Delta { text: String },
-    Done { message_id: i64 },
-    Cancel { reason: Origin },
-    Error { message: String },
+    Start {
+        origin: Origin,
+        request_id: String,
+        story_id: String,
+        node_id: i64,
+    },
+    Delta {
+        text: String,
+    },
+    Done {
+        message_id: i64,
+    },
+    Cancel {
+        reason: Origin,
+    },
+    Error {
+        message: String,
+    },
 }
 
 impl Event {
@@ -73,9 +89,18 @@ impl Event {
     /// SSE 的 `data:` 载荷
     pub fn payload(&self) -> String {
         match self {
-            Event::Start { origin, request_id } => {
-                serde_json::json!({ "origin": origin, "requestId": request_id }).to_string()
-            }
+            Event::Start {
+                origin,
+                request_id,
+                story_id,
+                node_id,
+            } => serde_json::json!({
+                "origin": origin,
+                "requestId": request_id,
+                "storyId": story_id,
+                "nodeId": node_id,
+            })
+            .to_string(),
             Event::Delta { text } => serde_json::json!({ "text": text }).to_string(),
             Event::Done { message_id } => {
                 serde_json::json!({ "messageId": message_id }).to_string()
@@ -91,6 +116,8 @@ impl Event {
 pub enum Reject {
     /// 手机正在生成 —— 桌面不能发
     PhoneBusy,
+    /// 电脑正在生成 —— 手机不能发（2026-12-15：不再"手机赢"，先按停止再说）
+    DesktopBusy,
     /// 同一端已有生成在跑
     AlreadyRunning,
 }
@@ -99,6 +126,7 @@ impl Reject {
     pub fn message(self) -> &'static str {
         match self {
             Reject::PhoneBusy => "手机正在发送，先等它说完",
+            Reject::DesktopBusy => "电脑正在发送，先等它说完",
             Reject::AlreadyRunning => "已经在生成了",
         }
     }
@@ -108,6 +136,8 @@ impl Reject {
 struct Current {
     origin: Origin,
     request_id: String,
+    story_id: String,
+    node_id: i64,
 }
 
 fn state() -> &'static Mutex<Option<Current>> {
@@ -133,38 +163,49 @@ pub fn running() -> Option<(Origin, String)> {
     g.as_ref().map(|c| (c.origin, c.request_id.clone()))
 }
 
+/// 当前生成跑在哪个故事/节点（`hello` 用：手机重连后据此判断"这条流是不是我正看的那天"）。
+pub fn running_node() -> Option<(String, i64)> {
+    let g = state().lock().unwrap_or_else(|e| e.into_inner());
+    g.as_ref().map(|c| (c.story_id.clone(), c.node_id))
+}
+
 /// 尝试开始一次生成。规则见模块注释里的表。
 ///
 /// **同一个 `request_id` 再进来是"同一条"，不是并发** —— 手机转发的消息就是这条路：
 /// 手机 POST 时先在这里登记（要立刻把 id 回给手机，SSE / 停止都对着它），
 /// 桌面收到 `mobile-send` 后拿**同一个 id** 再进一次（`Origin::Desktop`）。
 /// 这种情况直接放行且**不改归属**（还是手机那条），否则会被判成 `AlreadyRunning`。
-pub fn try_begin(origin: Origin, request_id: &str) -> Result<(), Reject> {
+///
+/// 2026-12-15：**不再有"手机赢"** —— 谁在生成的时候另一边来登记，一律拒绝
+/// （手机 → `DesktopBusy`，桌面 → `PhoneBusy`）。想发就先去点停止。
+pub fn try_begin(
+    origin: Origin,
+    request_id: &str,
+    story_id: &str,
+    node_id: i64,
+) -> Result<(), Reject> {
     let mut g = state().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(cur) = g.as_ref() {
         if cur.request_id == request_id {
             return Ok(());
         }
-        match (cur.origin, origin) {
-            // 手机赢：取消桌面那一份（半截不写库），然后让手机开始。
-            // 锁顺序：总线 → 取消表（别处不要反过来）。
-            (Origin::Desktop, Origin::Phone) => {
-                crate::gen_cancel::cancel(&cur.request_id);
-                let _ = tx().send(Event::Cancel {
-                    reason: Origin::Phone,
-                });
-            }
-            (Origin::Phone, Origin::Desktop) => return Err(Reject::PhoneBusy),
-            _ => return Err(Reject::AlreadyRunning),
-        }
+        return Err(match (cur.origin, origin) {
+            (Origin::Phone, Origin::Desktop) => Reject::PhoneBusy,
+            (Origin::Desktop, Origin::Phone) => Reject::DesktopBusy,
+            _ => Reject::AlreadyRunning,
+        });
     }
     *g = Some(Current {
         origin,
         request_id: request_id.to_string(),
+        story_id: story_id.to_string(),
+        node_id,
     });
     let _ = tx().send(Event::Start {
         origin,
         request_id: request_id.to_string(),
+        story_id: story_id.to_string(),
+        node_id,
     });
     Ok(())
 }
@@ -260,25 +301,36 @@ mod tests {
     fn idle_starts_from_either_origin() {
         let _g = guard();
         clear();
-        assert!(try_begin(Origin::Desktop, "t-d1").is_ok());
+        assert!(try_begin(Origin::Desktop, "t-d1", "s1", 1).is_ok());
         assert_eq!(running().map(|(o, _)| o), Some(Origin::Desktop));
+        assert_eq!(running_node(), Some(("s1".to_string(), 1)));
         clear();
-        assert!(try_begin(Origin::Phone, "t-p1").is_ok());
+        assert!(try_begin(Origin::Phone, "t-p1", "s1", 2).is_ok());
         assert_eq!(running().map(|(o, _)| o), Some(Origin::Phone));
+        assert_eq!(running_node(), Some(("s1".to_string(), 2)));
         clear();
     }
 
+    /// 2026-12-15（塘主定）：**不再"手机赢"** —— 电脑正在生成时，手机来登记要被拒，
+    /// 电脑那份不受影响。想发就先去点「停止」。
     #[test]
-    fn phone_beats_desktop() {
+    fn phone_is_rejected_while_desktop_runs() {
         let _g = guard();
         clear();
-        assert!(try_begin(Origin::Desktop, "t-d2").is_ok(), "桌面先开始");
-        // 手机插进来：应成功，并且把桌面取消了
         assert!(
-            try_begin(Origin::Phone, "t-p2").is_ok(),
-            "手机应该能打断桌面"
+            try_begin(Origin::Desktop, "t-d2", "s1", 1).is_ok(),
+            "桌面先开始"
         );
-        assert_eq!(running().map(|(o, _)| o), Some(Origin::Phone));
+        assert_eq!(
+            try_begin(Origin::Phone, "t-p2", "s1", 1),
+            Err(Reject::DesktopBusy),
+            "电脑在生成时手机必须被拒（先按停止才行）"
+        );
+        assert_eq!(
+            running(),
+            Some((Origin::Desktop, "t-d2".to_string())),
+            "被拒不能动到电脑那份"
+        );
         clear();
     }
 
@@ -286,11 +338,11 @@ mod tests {
     fn desktop_is_rejected_while_phone_runs() {
         let _g = guard();
         clear();
-        assert!(try_begin(Origin::Phone, "t-p3").is_ok());
+        assert!(try_begin(Origin::Phone, "t-p3", "s1", 1).is_ok());
         assert_eq!(
-            try_begin(Origin::Desktop, "t-d3"),
+            try_begin(Origin::Desktop, "t-d3", "s1", 1),
             Err(Reject::PhoneBusy),
-            "手机在生成时桌面必须被拒（桌面据此禁用发送按钮）"
+            "手机在生成时桌面必须被拒"
         );
         clear();
     }
@@ -299,35 +351,36 @@ mod tests {
     fn same_origin_twice_is_rejected() {
         let _g = guard();
         clear();
-        assert!(try_begin(Origin::Phone, "t-p4").is_ok());
+        assert!(try_begin(Origin::Phone, "t-p4", "s1", 1).is_ok());
         assert_eq!(
-            try_begin(Origin::Phone, "t-p4b"),
+            try_begin(Origin::Phone, "t-p4b", "s1", 1),
             Err(Reject::AlreadyRunning)
         );
         clear();
     }
 
-    /// 手机打断桌面之后，桌面那次的收尾（finish/abort/push_delta）**不能**影响手机的状态。
-    /// 这是最容易写错的地方：状态被清掉 → 手机上"正在生成"突然消失，或者收到别人的 done。
-    #[tokio::test]
-    async fn takeover_ignores_stale_finish() {
+    /// 被拒的一方拿自己的 id 去收尾（finish/abort/push_delta）**不能**碰别人那份。
+    #[test]
+    fn rejected_caller_cannot_touch_the_running_one() {
         let _g = guard();
         clear();
-        let mut rx = subscribe();
-        assert!(try_begin(Origin::Desktop, "t-d6").is_ok(), "桌面先开始");
-        assert!(try_begin(Origin::Phone, "t-p6").is_ok(), "手机打断");
-        // 桌面那次迟到的收尾：应当被忽略
-        finish("t-d6", 999);
-        abort("t-d6");
-        push_delta("t-d6", "桌面的尾巴");
-        // 状态必须还是手机那次
+        assert!(
+            try_begin(Origin::Desktop, "t-d6", "s1", 1).is_ok(),
+            "桌面先开始"
+        );
+        assert_eq!(
+            try_begin(Origin::Phone, "t-p6", "s1", 1),
+            Err(Reject::DesktopBusy)
+        );
+        finish("t-p6", 999);
+        abort("t-p6");
+        push_delta("t-p6", "不该出现的尾巴");
         assert_eq!(
             running(),
-            Some((Origin::Phone, "t-p6".to_string())),
-            "手机的状态不能被桌面的收尾清掉"
+            Some((Origin::Desktop, "t-d6".to_string())),
+            "被拒那次不能清掉/改掉正在跑的那份"
         );
-        // 手机自己的收尾才生效
-        finish("t-p6", 1000);
+        finish("t-d6", 1000);
         assert_eq!(running(), None);
         clear();
     }
@@ -339,9 +392,9 @@ mod tests {
     fn same_request_id_enters_twice_without_being_rejected() {
         let _g = guard();
         clear();
-        assert!(try_begin(Origin::Phone, "t-fwd").is_ok());
+        assert!(try_begin(Origin::Phone, "t-fwd", "s1", 3).is_ok());
         assert!(
-            try_begin(Origin::Desktop, "t-fwd").is_ok(),
+            try_begin(Origin::Desktop, "t-fwd", "s1", 3).is_ok(),
             "同一个 requestId 不能再被判成 AlreadyRunning"
         );
         assert_eq!(
@@ -360,11 +413,14 @@ mod tests {
         let _g = guard();
         clear();
         let mut rx = subscribe();
-        assert!(try_begin(Origin::Phone, "t-p5").is_ok());
+        assert!(try_begin(Origin::Phone, "t-p5", "s1", 7).is_ok());
         push_delta("t-p5", "你好");
-        // 第一条应该是 start
+        // 第一条应该是 start（带故事/节点 —— 手机靠它判断"这条流是不是我看的那天"）
         let e1 = rx.recv().await.expect("应收到 start");
         assert_eq!(e1.name(), "start");
+        let payload: serde_json::Value = serde_json::from_str(&e1.payload()).unwrap();
+        assert_eq!(payload["storyId"], "s1");
+        assert_eq!(payload["nodeId"], 7);
         let e2 = rx.recv().await.expect("应收到 delta");
         assert_eq!(e2.name(), "delta");
         finish("t-p5", 7);

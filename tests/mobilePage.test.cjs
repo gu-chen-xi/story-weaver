@@ -70,6 +70,49 @@ test("手机端：消息泡必须走共享规则，不许自己再写一套", ()
   // 旧实现自己写了两条正则：`/^\[[^\]]+\]/`（[角色名]台词）和 `/^（.*）$/`（整行动作）
   assert.ok(!chat.includes("[^\\]]"), "40-chat.js 里不该再有自己写的 [角色名] 正则");
   assert.ok(!chat.includes("^（"), "40-chat.js 里不该再有自己写的整行括号动作判断");
+  // 2026-12-15：引号台词的说话人推断要拿到角色名（和桌面 parseScriptBlocks 的 charNames 一致）
+  assert.ok(chat.includes("/characters"), "40-chat.js 必须拉角色名（/characters）");
+  assert.ok(chat.includes("parseScriptBlocks(body, state.charNames)"), "parseScriptBlocks 必须传角色名");
+});
+
+// 2026-12-15 实机反馈：点输入框会触发 iOS 自动放大、收起键盘后还停在放大状态。
+// 修法 = 输入框字号 ≥ 16px（iOS 不对 ≥16px 的输入框自动放大）+ touch-action + gesture 拦截。
+// 注意：viewport 的 maximum-scale / user-scalable 已被实机否定（整页显得大一点点），别再写回去。
+test("手机页：禁止页面被放大（输入框 16px + touch-action + gesture 拦截）", () => {
+  const html = fs.readFileSync(path.join(UI_DIR, "index.html"), "utf8");
+  assert.ok(html.includes("width=device-width, initial-scale=1"), "viewport 要有 width=device-width, initial-scale=1");
+  assert.ok(!html.includes("maximum-scale"), "viewport 不要写 maximum-scale（实机：界面会显得大一点点）");
+  assert.ok(!html.includes("user-scalable=no"), "viewport 不要写 user-scalable=no（同上）");
+  const css = fs.readFileSync(path.join(UI_DIR, "app.css"), "utf8");
+  const inputRule = css.match(/#input\s*\{[^}]*\}/);
+  assert.ok(inputRule, "找不到 #input 样式");
+  assert.ok(
+    /font-size:\s*16px/.test(inputRule[0]),
+    "#input 字号必须 ≥16px —— 否则 iOS 聚焦输入框会自动放大页面",
+  );
+  assert.ok(css.includes("touch-action: manipulation"), "要禁双击缩放（touch-action: manipulation）");
+  const boot = fs.readFileSync(path.join(UI_DIR, "js", "90-boot.js"), "utf8");
+  assert.ok(boot.includes("gesturestart"), "iOS 双指缩放要靠 gesturestart 拦截（Safari 忽略 user-scalable）");
+});
+
+// 2026-12-15 实机反馈的三件事：切后台回来不刷新（问题五）、断网没提示（问题六）、
+// 电脑在别的天生成时手机当前屏也被画了流式（问题四）。
+test("手机页：回前台要重拉、SSE 常驻、只画自己那天的流", () => {
+  const boot = fs.readFileSync(path.join(UI_DIR, "js", "90-boot.js"), "utf8");
+  assert.ok(boot.includes("visibilitychange"), "要监听 visibilitychange —— 回前台补拉/重连");
+  assert.ok(boot.includes("pageshow"), "pageshow 也要（bfcache 返回）");
+  const core = fs.readFileSync(path.join(UI_DIR, "js", "00-core.js"), "utf8");
+  const showView = core.match(/function showView\(name\) \{[\s\S]*?\n\}/);
+  assert.ok(showView, "找不到 showView");
+  assert.ok(
+    !showView[0].includes("closeEvents()"),
+    "showView 不能在离开剧情屏时 closeEvents —— SSE 要常驻，否则列表屏断网没有提示",
+  );
+  const stories = fs.readFileSync(path.join(UI_DIR, "js", "20-stories.js"), "utf8");
+  assert.ok(stories.includes("connectEvents()"), "配对进列表屏就要连 SSE");
+  const chat = fs.readFileSync(path.join(UI_DIR, "js", "40-chat.js"), "utf8");
+  assert.ok(chat.includes("isMyStream("), "手机只画属于当前节点的那份流（Start 带 storyId/nodeId）");
+  assert.ok(chat.includes("state.pendingText"), "被拒/失败要把刚发的那句回填输入框");
 });
 
 test("手机页：不许用 innerHTML（剧情是用户数据）", () => {

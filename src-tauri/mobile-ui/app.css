@@ -23,6 +23,12 @@
  * 显式兜一层，否则「返回」键在根屏也会露出来（2026-12-07 截图预览里踩到）。 */
 [hidden] { display: none !important; }
 html, body { height: 100%; }
+/* 2026-12-15 实机反馈：点输入框会自动放大（iOS 对「字号 < 16px 的输入框」聚焦时强制放大）。
+ * 修法 = 输入框字号抬到 16px + touch-action（防双击）+ 90-boot.js 的 gesture 拦截（防双指）。
+ * 注意：**不要**在 viewport 里加 maximum-scale / user-scalable —— 实机验证那样会让整页显得
+ * 大一点点（不是全屏感），已撤掉；也不要写 -webkit-text-size-adjust。 */
+html { touch-action: manipulation; }
+body { touch-action: manipulation; }
 body {
   margin: 0; background: var(--win); color: var(--text1);
   font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -165,7 +171,7 @@ body {
   flex: 1; resize: none; max-height: 112px; min-height: 40px;
   padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line);
   background: var(--fill); color: var(--text1);
-  font: inherit; font-size: 15px; line-height: 1.5; outline: none;
+  font: inherit; font-size: 16px; line-height: 1.5; outline: none;
 }
 #input:focus { border-color: rgba(255, 122, 24, .55); }
 .btn-send, .btn-stop {

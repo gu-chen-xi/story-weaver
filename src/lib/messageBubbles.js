@@ -46,6 +46,14 @@ export function parseScriptBlocks(content, charNames = []) {
     }
     return cur || "AI";
   };
+  // 描述行（动作/旁白）里出现了哪个已知角色名 → 记成"最近角色"。
+  // 引号台词没有「她说」时，靠它推断说话人（2026-12-15：只认 ① 的 [名字] 和 ③ 的
+  // 「…」她说 两处不够 —— 「（夏婉琴抬眼打量…）\n“…”」这种最普通的写法会回退成 AI）。
+  const bumpLastChar = (s) => {
+    let last = "";
+    for (const n of names) if (n && s.includes(n)) last = n;
+    if (last) lastChar = last;
+  };
   for (let i = 0; i < paras.length; i++) {
     const p = paras[i];
     const next = paras[i + 1];
@@ -88,7 +96,8 @@ export function parseScriptBlocks(content, charNames = []) {
       const after = p.slice(qm[0].length);
       let name = "";
       if (after.trim()) name = resolveAfter(after);
-      if (!name) name = cur || "AI";
+      // 引号后面没有「她说」时：先用最近一条"说话人行"，再退到最近提到的角色（描述行里的名字）
+      if (!name) name = cur || lastChar || "AI";
       blocks.push({ type: "dialog", name, text: p });
       if (name !== "AI") lastChar = name;
       continue;
@@ -96,6 +105,8 @@ export function parseScriptBlocks(content, charNames = []) {
     // 4) 动作行：整行（圆括号）→ 动作/神态
     if (/^[（(].+[）)]$/.test(p)) {
       blocks.push({ type: "action", name: "", text: p });
+      // 动作里点到的角色 → 记成"最近角色"，后面没有出处的引号台词据此归属
+      bumpLastChar(p);
       continue;
     }
     // 4.5) 沉浸式心声：整行 *……* → 角色内心原声（渲染为心声样式，不显示星号）
@@ -106,9 +117,7 @@ export function parseScriptBlocks(content, charNames = []) {
     }
     // 5) 其余：旁白，更新最近角色
     blocks.push({ type: "narr", name: "", text: p });
-    let last = "";
-    for (const n of names) if (p.includes(n)) last = n;
-    if (last) lastChar = last;
+    bumpLastChar(p);
   }
   return blocks;
 }

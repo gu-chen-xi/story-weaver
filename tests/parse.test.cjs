@@ -378,3 +378,29 @@ test("isStanceMarkerLine：只认整行、短的", () => {
   assert.equal(isStanceMarkerLine("正文里说〔态度:拒绝〕"), false);
   assert.equal(isStanceMarkerLine("· `[角色名]“台词”` 模板"), false);
 });
+
+// ───────────────────── 引号台词的说话人推断（2026-12-15）─────────────────────
+// 实机反馈：321 第 1 天「（夏婉琴抬眼打量…）\n“不知道名字也敢来打招呼？”」被渲染成 AI。
+// 规则：引号后没有「她说」时 → 取最近的"说话人行"（cur），再退到描述行里提到的角色（lastChar）。
+test("parseScriptBlocks：引号台词没有「她说」时，沿用上一行动作里的角色名", () => {
+  const blocks = parseScriptBlocks(
+    "（夏婉琴抬眼打量了一下面前的人）\n“不知道名字也敢来打招呼？”",
+    ["夏婉琴"]
+  );
+  assert.equal(blocks[1].type, "dialog");
+  assert.equal(blocks[1].name, "夏婉琴");
+});
+
+test("parseScriptBlocks：上一句 [名字] 台词之后，光秃秃的引号台词也归它", () => {
+  const blocks = parseScriptBlocks("[夏婉琴]“你来了。”\n“快坐。”", ["夏婉琴"]);
+  assert.equal(blocks[1].type, "dialog");
+  assert.equal(blocks[1].name, "夏婉琴");
+});
+
+test("parseScriptBlocks：没有任何出处时仍回退 AI（不要乱猜）", () => {
+  const blocks = parseScriptBlocks("“你好。”", []);
+  assert.equal(blocks[0].type, "dialog");
+  assert.equal(blocks[0].name, "AI");
+  const noNames = parseScriptBlocks("（她抬起头）\n“你好。”", []);
+  assert.equal(noNames[1].name, "AI");
+});

@@ -23,7 +23,7 @@ function scrollChatToBottom() {
  */
 function renderAssistantBody(container, text) {
   const body = cleanBubbleBody(String(text || ''), maskSensitive);
-  for (const b of parseScriptBlocks(body, [])) {
+  for (const b of parseScriptBlocks(body, state.charNames)) {
     const div = document.createElement('div');
     if (b.type === 'speaker') {
       div.className = 'line-speaker';
@@ -133,6 +133,15 @@ async function goChat(storyId, storyTitle, nodeId, nodeLabel) {
   p.textContent = '正在读取…';
   list.appendChild(p);
 
+  // 角色名：引号台词没有 [名字] 前缀时，要靠它推断说话人（和桌面一样，传 charNames）。
+  // 拿不到只影响推断，不影响看消息。
+  try {
+    const c = await api('/m/api/story/' + encodeURIComponent(storyId) + '/characters');
+    state.charNames = (c.characters || []).map((x) => x.name).filter(Boolean);
+  } catch (e) {
+    state.charNames = [];
+  }
+
   setBusy(false);
   await reloadMessages();
   connectEvents();
@@ -147,6 +156,24 @@ function setBusy(on, who) {
   else setBanner('');
 }
 
+/** 正在生成的那一份属于哪儿（2026-12-15：手机只画自己正在看的那天；电脑在别的天发时不能画到这里来）。
+ *  没有 storyId/nodeId（旧后端）时按"当前"处理。 */
+let streamTarget = null;
+
+function isMyStream(d) {
+  if (!d || d.nodeId == null) return true;
+  return String(d.storyId) === String(state.storyId) && Number(d.nodeId) === Number(state.nodeId);
+}
+
+/** 「谁在生成」的统一入口（hello / start 共用）。
+ *  2026-12-15：不再"手机赢" —— 谁在生成都一样：另一边只看得到「停止」，想发先停。 */
+function enterBusy(d) {
+  setBusy(true, d.origin === 'phone' ? '手机' : '电脑');
+  if (d.requestId) currentRequestId = d.requestId; // 停止按钮对任何来源的生成都能用
+  streamTarget = { storyId: d.storyId, nodeId: d.nodeId };
+  if (state.view === 'chat' && !isMyStream(d)) setBanner('电脑正在另一个对话里生成…（这里看不到）');
+}
+
 function connectEvents() {
   if (es || !state.token) return;
   es = new EventSource('/m/api/events?token=' + encodeURIComponent(state.token));
@@ -155,21 +182,24 @@ function connectEvents() {
     setDot('on');
     try {
       const d = JSON.parse(e.data);
-      if (d.state === 'running') setBusy(true, d.origin === 'phone' ? '手机' : '电脑');
+      if (d.state === 'running') enterBusy(d);
+      // 2026-12-15：重连 / 回前台后的补拉 —— 手机切后台期间电脑发了消息，回来要能看到
+      if (state.view === 'chat') void reloadMessages();
     } catch (_) { /* 丢一条事件不值得打扰用户 */ }
   });
 
   es.addEventListener('start', (e) => {
-    try {
-      const d = JSON.parse(e.data);
-      setBusy(true, d.origin === 'phone' ? '手机' : '电脑');
-    } catch (_) { /* 同上 */ }
+    let d = {};
+    try { d = JSON.parse(e.data); } catch (_) { /* 同上 */ }
+    enterBusy(d);
     streamingBubble = null;
   });
 
   es.addEventListener('delta', (e) => {
     let d = null;
     try { d = JSON.parse(e.data); } catch (_) { return; }
+    // 2026-12-15（问题四）：电脑在别的那天/别的故事生成 —— 不画到当前屏上
+    if (state.view !== 'chat' || !isMyStream(streamTarget)) return;
     if (!streamingBubble) {
       streamingBubble = appendBubble('assistant', (bubble) => {
         bubble.textContent = '';
@@ -183,15 +213,19 @@ function connectEvents() {
     setBusy(false);
     streamingBubble = null;
     currentRequestId = null;
-    await reloadMessages();
+    streamTarget = null;
+    state.pendingText = '';
+    if (state.view === 'chat') await reloadMessages();
   });
 
   es.addEventListener('cancel', async () => {
     setBusy(false);
     streamingBubble = null;
     currentRequestId = null;
+    streamTarget = null;
+    state.pendingText = '';
     setBanner('已停止');
-    await reloadMessages();
+    if (state.view === 'chat') await reloadMessages();
   });
 
   es.addEventListener('error', (e) => {
@@ -202,9 +236,13 @@ function connectEvents() {
       setBusy(false);
       streamingBubble = null;
       currentRequestId = null;
+      streamTarget = null;
       setBanner(why || '生成出错');
+      // 2026-12-15：被拒 / 出错 → 把刚发的那句还给输入框（别让用户重打）
+      if (state.pendingText && !$('input').value) $('input').value = state.pendingText;
+      state.pendingText = '';
       // 被拒时把刚才乐观渲染的那条撤掉（电脑根本没写库），别留个幽灵消息
-      void reloadMessages();
+      if (state.view === 'chat') void reloadMessages();
       return;
     }
     setDot('off');
@@ -219,6 +257,7 @@ function closeEvents() {
   }
   streamingBubble = null;
   currentRequestId = null;
+  streamTarget = null;
   setBusy(false);
 }
 
@@ -230,6 +269,7 @@ async function sendMessage() {
   if ($('sendBtn').hidden) return; // 正在生成中
 
   $('input').value = '';
+  state.pendingText = text; // 被拒 / 发送失败时回填输入框用（2026-12-15）
   setBusy(true, '电脑');
   appendBubble('user', (bubble) => {
     bubble.textContent = stripDirector(cleanBubbleBody(text, maskSensitive));
@@ -249,6 +289,9 @@ async function sendMessage() {
   } catch (e) {
     setBusy(false);
     setBanner('发送失败：' + e.message);
+    // 2026-12-15：被拒（敏感词 / 别处在生成 / 电脑拒收）→ 把这句话还回输入框，能改再发
+    if (!$('input').value) $('input').value = text;
+    state.pendingText = '';
     await reloadMessages();
   }
 }

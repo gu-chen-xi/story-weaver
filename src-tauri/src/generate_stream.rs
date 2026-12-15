@@ -538,11 +538,17 @@ pub async fn generate_reply_streaming(
     // 生成总线（feat/ios-remote，2026-12-05）：桌面这一份也要登记进总线 ——
     //   * 手机正在生成 → 这里直接拒（前端提示「手机正在发送」，不会留下孤儿用户消息）；
     //   * 手机转发的消息 → 手机侧已经用**同一个 requestId** 登记过，`try_begin` 幂等放行；
-    //   * 桌面正在生成时手机插进来 → 由 `gen_bus::try_begin` 取消桌面这一份（设计 §2「手机赢」）。
+    //   * 桌面正在生成时手机插进来 → 由 `gen_bus::try_begin` 直接拒绝（2026-12-15 起**不再"手机赢"**：
+    //     谁在生成另一边的发送都拒，想去发就先点停止）。
     // 登记之后**每条退出路径都要收尾**，所以照 `CancelGuard` 的样子再加一个守卫：
     // 正常结束（finish）或显式取消（abort）之后再跑就是 no-op，只有"早退没走到收尾"才真的广播 cancel。
-    crate::gen_bus::try_begin(crate::gen_bus::Origin::Desktop, request_id)
-        .map_err(|rej| rej.message().to_string())?;
+    crate::gen_bus::try_begin(
+        crate::gen_bus::Origin::Desktop,
+        request_id,
+        story_id,
+        node_id,
+    )
+    .map_err(|rej| rej.message().to_string())?;
     struct BusGuard<'a>(&'a str);
     impl Drop for BusGuard<'_> {
         fn drop(&mut self) {
@@ -1669,6 +1675,12 @@ pub async fn generate_reply_streaming(
         .execute(&pool).await
         {
             eprintln!("[generate] 保存失败快照失败：{e}");
+        }
+        // 2026-12-15（E-UI-45）：**取消不是失败** —— 前端收到 chat-cancelled 已经处理完毕；
+        // 如果这里再 Err，useGeneration 的 catch 会把用户消息当成"发送失败"撤回删掉
+        // （实机反馈：手机点停止后，电脑上不见了刚发的那句话）。
+        if cancelled {
+            return Ok(());
         }
         return Err(why);
     }

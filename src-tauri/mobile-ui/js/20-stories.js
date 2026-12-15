@@ -2,6 +2,8 @@
 
 async function goStories() {
   showView('stories');
+  // 2026-12-15：配对后 SSE 常驻（列表屏也连着）—— 断线提示 / 重连补拉靠它
+  connectEvents();
   setHeader({ title: '织梦机 · 手机端', subtitle: '', back: false });
   state.storyId = null;
   state.storyTitle = '';

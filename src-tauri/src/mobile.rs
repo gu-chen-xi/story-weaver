@@ -223,6 +223,7 @@ pub(crate) fn router() -> Router {
         .route("/m/api/pair", post(pair))
         .route("/m/api/stories", get(stories))
         .route("/m/api/story/{id}/nodes", get(story_nodes))
+        .route("/m/api/story/{id}/characters", get(story_characters))
         .route("/m/api/story/{id}/node/{nid}/messages", get(node_messages))
         .route("/m/api/events", get(events))
         .route("/m/api/story/{id}/node/{nid}/send", post(send_message))
@@ -469,6 +470,30 @@ async fn story_nodes(headers: HeaderMap, Path(id): Path<String>) -> Response {
     }
 }
 
+/// 某个故事的角色名（只读，要 token）。
+///
+/// 为什么手机需要：消息泡里「“台词”」没有 `[名字]` 前缀时，要靠**已知角色名**去推断说话人
+/// （`parseScriptBlocks` 的 `charNames` 参数）—— 桌面传的是角色库，手机传空数组的话
+/// 会退回 "AI"（2026-12-15 实机反馈：321 第 1 天台词名字变成 AI）。
+/// 只给名字，不给别的字段。
+async fn story_characters(headers: HeaderMap, Path(id): Path<String>) -> Response {
+    if !token_ok_global(&headers) {
+        return unauthorized();
+    }
+    match crate::characters::list_characters(&id).await {
+        Ok(chars) => Json(json!({
+            "ok": true,
+            "characters": chars.into_iter().map(|c| json!({ "name": c.name })).collect::<Vec<_>>(),
+        }))
+        .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": format!("读取角色失败：{e}") })),
+        )
+            .into_response(),
+    }
+}
+
 /// 某个节点的消息（只读，要 token）。
 async fn node_messages(headers: HeaderMap, Path((id, nid)): Path<(String, i64)>) -> Response {
     if !token_ok_global(&headers) {
@@ -500,7 +525,18 @@ async fn events(
         return unauthorized();
     }
     let hello = match crate::gen_bus::running() {
-        Some((origin, _)) => serde_json::json!({ "state": "running", "origin": origin }),
+        Some((origin, request_id)) => {
+            // 2026-12-15：带上 requestId（手机重连后「停止」还能取消这份）、storyId/nodeId
+            // （手机据此判断正在跑的是不是自己正看的那天）
+            let (story_id, node_id) = crate::gen_bus::running_node().unwrap_or_default();
+            serde_json::json!({
+                "state": "running",
+                "origin": origin,
+                "requestId": request_id,
+                "storyId": story_id,
+                "nodeId": node_id,
+            })
+        }
         None => serde_json::json!({ "state": "idle" }),
     };
     let first = stream::once(async move {
@@ -559,8 +595,10 @@ async fn send_message(
     }
 
     let request_id = uuid::Uuid::new_v4().to_string();
-    // 并发裁决：手机正在生成时，这里会拿到 PhoneBusy
-    if let Err(rej) = crate::gen_bus::try_begin(crate::gen_bus::Origin::Phone, &request_id) {
+    // 并发裁决：任何一边在生成，另一边都不能发（2026-12-15：不再"手机赢"，先按停止再说）
+    if let Err(rej) =
+        crate::gen_bus::try_begin(crate::gen_bus::Origin::Phone, &request_id, &id, nid)
+    {
         return (
             StatusCode::CONFLICT,
             Json(json!({ "ok": false, "error": rej.message() })),
@@ -831,7 +869,11 @@ mod tests {
     #[tokio::test]
     async fn story_routes_require_token() {
         let base = spawn_test_server().await;
-        for path in ["/m/api/story/5/nodes", "/m/api/story/5/node/1/messages"] {
+        for path in [
+            "/m/api/story/5/nodes",
+            "/m/api/story/5/characters",
+            "/m/api/story/5/node/1/messages",
+        ] {
             let r = reqwest::get(format!("{base}{path}")).await.unwrap();
             assert_eq!(r.status(), 401, "{path} 没 token 必须 401");
         }

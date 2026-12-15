@@ -22,6 +22,10 @@ const state = {
   storyTitle: '',
   nodeId: null,
   nodeLabel: '',
+  // 当前故事的角色名（给消息泡推断「“台词”」的说话人用，和桌面 parseScriptBlocks 的 charNames 同一份）
+  charNames: [],
+  // 刚发出去的那句：被拒 / 失败时回填输入框（2026-12-15）
+  pendingText: '',
 };
 
 /** 顶栏：标题 / 副标题 / 返回键 */
@@ -46,7 +50,8 @@ const SCREENS = ['scr-pair', 'scr-stories', 'scr-days', 'scr-chat'];
 function showView(name) {
   state.view = name;
   for (const id of SCREENS) $(id).classList.toggle('active', id === 'scr-' + name);
-  if (name !== 'chat') closeEvents(); // 离开剧情屏就断 SSE（省电、也避免后台误判"正在生成"）
+  // 2026-12-15：SSE 配对后就**常驻**（不再离开剧情屏就断）——
+  // 否则在列表屏/天列表屏时断了网，没有连接可报错 → 用户看不到「已断开」（问题六）。
   window.scrollTo(0, 0);
 }
 
@@ -72,6 +77,7 @@ async function api(path, options) {
 }
 
 function showPair(msg) {
+  closeEvents(); // 回配对屏（401 / 主动断开）→ 把 SSE 关掉
   showView('pair');
   setHeader({ title: '织梦机 · 手机端', subtitle: '', back: false });
   setDot('');
