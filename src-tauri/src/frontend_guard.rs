@@ -548,6 +548,25 @@ mod tests {
         );
     }
 
+    /// 2026-12-15（E-UI-46）：`onClick={sendMessage}` 会把点击事件当成 overrideText 传进 sendMessage
+    /// → `event.trim is not a function`，桌面 ➤ 发送按钮点了没反应。
+    /// 修复：按钮包成 `() => void sendMessage()`，且 sendMessage 本身只认字符串 override。
+    #[test]
+    fn send_button_must_not_pass_the_click_event_as_text() {
+        assert!(
+            !STORY_INPUT.contains("onClick={sendMessage}"),
+            "StoryInput 的发送按钮不能写 onClick={{sendMessage}} —— 事件对象会被当成 overrideText"
+        );
+        assert!(
+            STORY_INPUT.contains("onClick={() => void sendMessage()}"),
+            "发送按钮要写成 onClick={{() => void sendMessage()}}"
+        );
+        assert!(
+            USE_GENERATION.contains("typeof overrideText === \"string\""),
+            "sendMessage 的 overrideText 只认字符串（防事件对象被当作文本）"
+        );
+    }
+
     /// 插件跑在同一个 webview 里，直接拿 `invoke` 就能调后端任意命令（删故事、回滚快照…）。
     /// 现在宿主只交 `host.call`，命令名必须落在 `src/lib/pluginCommands.ts` 的白名单里。
     #[test]

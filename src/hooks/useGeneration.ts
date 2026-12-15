@@ -122,7 +122,9 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
   const sendMessage = async (overrideText?: string, fwd?: PhoneForward) => {
     // 两个 override 都是手机端递过来的（那边没有 input state，也**没有**自己的 requestId）
     const forwarded = !!fwd?.requestId;
-    const rawText = (overrideText ?? input).trim();
+    // 2026-12-15（E-UI-46）：`onClick={sendMessage}` 会把 React 的点击事件当成 overrideText 传进来
+    // → `event.trim is not a function`，➤ 发送按钮点了没反应。这里只认真正的字符串。
+    const rawText = (typeof overrideText === "string" ? overrideText : input).trim();
     if (!currentStory || !node || !rawText) {
       await rejectForwarded(fwd?.requestId, "电脑上没有打开故事 —— 先在电脑上打开这个故事再发");
       return;

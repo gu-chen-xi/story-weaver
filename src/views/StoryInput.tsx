@@ -719,7 +719,7 @@ export function StoryInput(props: StoryInputProps) {
                       title="停止本次生成（已生成的部分会保留，并标记为未完成）"
                       style={{ width: 34, height: 34, padding: 0, border: `1px solid ${T.danger}`, borderRadius: "50%", cursor: "pointer", background: "transparent", color: T.danger, fontSize: 14, fontWeight: 650, fontFamily: "inherit", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>■</button>
                   ) : (
-                    <button onClick={sendMessage} title="提交（Enter）" style={{ width: 34, height: 34, padding: 0, border: "none", borderRadius: "50%", cursor: "pointer", background: GRAD_ACCENT, color: T.onAccent, fontSize: 15, fontWeight: 650, fontFamily: "inherit", display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 14px rgba(255,122,24,.26)" }}>➤</button>
+                    <button onClick={() => void sendMessage()} title="提交（Enter）" style={{ width: 34, height: 34, padding: 0, border: "none", borderRadius: "50%", cursor: "pointer", background: GRAD_ACCENT, color: T.onAccent, fontSize: 15, fontWeight: 650, fontFamily: "inherit", display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 14px rgba(255,122,24,.26)" }}>➤</button>
                   )}
                 </div>
               </div>
