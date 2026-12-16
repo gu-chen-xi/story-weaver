@@ -1,6 +1,6 @@
 # ROADMAP · 织梦机 / Story-Weaver
 
-> 产品版本 **V3.18.0**（2026-12-01，**已发布**：MSI 10,297,344 / 便携 zip 8,920,425，[Release v3.18.0](https://github.com/gu-chen-xi/story-weaver/releases/tag/v3.18.0)）｜ 本文件最后同步 **2026-12-16**（**手机端（局域网）已做完、一台手机实测通过，在 `feat/ios-remote` 分支、未发版** → §一 第 57 条 / §2.3）。3.18.0 = 设定变更判定接模型复核（冲突 / 拒绝 / 承诺三类）+ 修云端空回、测试连接误报、无超时挂死 + 首字更快（流式按需扣留）+ 关系档位只给当前档（提示词 −7.4%）+ 配色 token 化 + App 组合层重构（822 → 495）
+> 产品版本 **V3.19.0**（2026-12-16，**已发布**：MSI 10,788,864 / 便携 zip 9,413,991，[Release v3.19.0](https://github.com/gu-chen-xi/story-weaver/releases/tag/v3.19.0)）｜ 本文件最后同步 **2026-12-16**。3.19.0 = 手机端（局域网）：手机浏览器看故事 / 按天翻剧情 / 发消息 / 停止；两端共用消息泡规则；一批实机修复（详见 §一 第 57 条 / §2.3）。3.18.0 = 设定变更判定接模型复核（冲突 / 拒绝 / 承诺三类）+ 修云端空回、测试连接误报、无超时挂死 + 首字更快（流式按需扣留）+ 关系档位只给当前档（提示词 −7.4%）+ 配色 token 化 + App 组合层重构（822 → 495）
 >
 > **这份文件只回答两个问题**：现在有什么、还差什么。
 > 每个"有什么"都标了代码锚点，每个"差什么"都写了为什么没做。
@@ -67,7 +67,7 @@
 | 54 | **超时链路自动化 + 日结请求快照 + 退出事件**（2026-11-08） | ① `timeout_tests` 起一个"只接不答"的端口，断言报「请求超时」且**连不上走 Network 分支**（生产 90s、测试压到 1s）；② 日结这一步也写 `debug_requests`（`model=(日结/摘要模型)`，status 带 `entities=N;sleep=M`）；③ 进程 `ExitRequested` / `Exit` 写进启动日志 —— 下次"窗口无声消失"时，有没有这两行就能区分正常关闭与被外部结束 | `generate_stream/timeout_tests.rs`、`timeline/day_close.rs`、`lib.rs` 的 `.build(...).run(\|_, event\| …)` |
 | 55 | **插件按能力域授权**（2026-11-10，**已发版（3.17.0）**） | 白名单从"全局 13 条"变成"**每个插件各自的子集**"：每条命令归属 `ollama` / `portrait-gen` 域，插件必须在 manifest 的 `caps.commandCaps` 里**显式声明**才调得动；宿主给每个插件单独造 `call`（把声明的域烘进闭包），基础 `hostData` 的 `call` 是**默认拒绝**。于是立绘插件调不到 `ollama_*`、数值插件一条也调不到。三条守卫：表自洽 / **按插件扫源码**比对（多调·少声明·声明了不用都红）/ 不许退回全量白名单 | `src/lib/pluginCommands.ts`、`src/lib/pluginInvoke.ts`、`src/views/PluginsPage.tsx`、`src/plugins/types.ts`、`tests/pluginCaps.test.cjs` |
 | 56 | **命令面审计（只许增必要的）**（2026-11-10，**已发版（3.17.0）**） | `tests/commandSurface.test.cjs` 把"注册的命令"与"真实消费者"逐条比对：前端字面量 `invoke` / 插件白名单 / 动态调用登记 / 已知未用登记（每条写原因）。新增一条没人调的命令就红；反向也查"调了但没注册"；**已知未用清单过期（命令已经有人用了）同样红**。现状：159 条注册，18 条不在字面量里 —— 其中 10 个 `dev_*`（release 里直接返回错误）、3 个 `export_story_*`（动态 `cmd` 变量）、5 个走插件白名单（`portrait_update` 已于 2026-11-10 删除） | `tests/commandSurface.test.cjs` |
-| 57 | **手机端（局域网遥控）**（`feat/ios-remote` 分支，**未发版**，2026-12-02 ~ 12-16） | 手机浏览器打开电脑设置页给出的地址（同一 Wi-Fi / 手机热点）→ 输 6 位配对码 → 看故事 / 按天翻剧情 / 发消息；「停止」两边都能按；桌面删 / 改消息、换天、切后台回来、断网重连、换网换 IP 都有对应处理；手机拿不到 Key、不存剧情 | `src-tauri/src/mobile.rs`（内置 HTTP + SSE，绑 `0.0.0.0:17321`，只局域网）、`src-tauri/mobile-ui/`（独立手机页；与桌面共享 `src/lib/messageBubbles.js` / `sensitiveShared.js` 的气泡与打码规则）、`src-tauri/src/gen_bus.rs`（生成总线）、`src/hooks/useMobileBridge.ts`、`docs/design/手机端生成与状态同步.md`、`docs/design/手机连接设计与取舍.md` |
+| 57 | **手机端（局域网遥控）**（2026-12-16，**已发版（3.19.0）**；2026-12-02 ~ 12-16 开发） | 手机浏览器打开电脑设置页给出的地址（同一 Wi-Fi / 手机热点）→ 输 6 位配对码 → 看故事 / 按天翻剧情 / 发消息；「停止」两边都能按；桌面删 / 改消息、换天、切后台回来、断网重连、换网换 IP 都有对应处理；手机拿不到 Key、不存剧情 | `src-tauri/src/mobile.rs`（内置 HTTP + SSE，绑 `0.0.0.0:17321`，只局域网）、`src-tauri/mobile-ui/`（独立手机页；与桌面共享 `src/lib/messageBubbles.js` / `sensitiveShared.js` 的气泡与打码规则）、`src-tauri/src/gen_bus.rs`（生成总线）、`src/hooks/useMobileBridge.ts`、`docs/design/手机端生成与状态同步.md`、`docs/design/手机连接设计与取舍.md` |
 
 > ⚠ **这张表的维护规矩**：加功能才加行，删功能要删行。**不要**把"计划做"写进来。
 
@@ -129,7 +129,7 @@
 | **多线叙事 / 群像并行** | 不做（2026-11-30 讨论定） | 现在的时间线是**一条链 + 分支**。真「多线」要的是**时间可交叉、角色各有位置、信息不对称**（A 知道 B 不知道）；拿分支去模拟多线语义不对 —— 分支是"如果当初选了另一条"，不是"同时发生的另一处"。要做就是重写时间线，代价远超一个版本 |
 | **回顾检索升级（向量 / 云端 RAG）** | 不做（2026-11-30 讨论定） | 现行规则检索（意图 + 摘要 + 关键词）虽土，但**可控、可解释、零成本**。向量检索解决的是"找得到"，不是"该不该用"；换来的是黑箱 + 每次 embed 都要花钱 + 一个外部依赖。真要做也先用本地 Ollama embedding，不碰云端 |
 
-### 2.3 手机端（`feat/ios-remote` 分支）的遗留
+### 2.3 手机端（3.19.0）的遗留
 
 | # | 事项 | 状态 / 下一步 |
 |---|---|---|
@@ -1808,6 +1808,16 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - **格式门禁**：`src-tauri` 全量 `cargo fmt`；CI rust job 增加 `cargo fmt --check`。
 - **验证**：`cargo fmt --check` 0 错 · `cargo test --lib` **652**（628 + 24 ignored）·
   `npm test` **314**（node:test 304 + vitest 10）· `doclinks` 0 断链。
+
+### 2026-12-02 ~ 12-16 手机端：局域网看剧情 / 发消息（**已发版（3.19.0）**）
+
+- 内置 HTTP + SSE 服务（`src-tauri/src/mobile.rs`，绑 `0.0.0.0:17321`）：手机浏览器打开 `http://<电脑IP>:17321/m` → 6 位配对码（5 分钟 / 错 3 次作废）→ token 持久化（重启仍配对）。
+- 独立手机页 `src-tauri/mobile-ui/`（分屏：配对 / 故事 / 天 / 剧情）；与桌面**共用** `src/lib/messageBubbles.js` / `sensitiveShared.js` 的消息泡与打码规则（E-UI-42）。
+- 发消息走生成总线 `gen_bus`：手机 POST 登记 requestId → 桌面桥 `useMobileBridge`（App 层常驻）→ 桌面生成 / SSE 广播；**同一时间只允许一份生成，另一边只能「停止」**（2026-12-15 取消"手机赢"）。
+- `changed` 事件（桌面删 / 改消息 → 手机重拉当天）；`hello` / `start` 带 storyId / nodeId / requestId；SSE 常驻 + 回前台补拉（E-UI-47~49）。
+- 地址探测：**默认路由那块网卡优先**（电脑连手机热点时给 `172.20.10.x`；`192.168.137.1` 只在没有默认路由时兜底）；设置页每秒轮询，换网后自动刷新。
+- 实机修了一批：iOS 点输入框放大（E-UI-43）、引号台词说话人显示 AI（E-UI-44）、取消生成回滚用户消息（E-UI-45）、桌面 ➤ 发送按钮（E-UI-46）、切后台不刷新 / 断网无提示（E-UI-47）、别天生成串屏（E-UI-48）、换网后还点旧地址（E-UI-50）、Vite watcher EBUSY（E-BUILD-12）。
+- 验证：`cargo test --lib` 660 · `npm test` 324 + 10 · `tsc` 0 · `cargo fmt --check` 0 · `doclinks` 0 断链。遗留见 §2.3。
 
 ---
 
