@@ -18,9 +18,11 @@
 //! * 错 **3 次**作废并要重新生成；
 //! * 已配对后 `/api/pair` 直接 403（不给猜的机会）。
 //!
-//! ## 只读边界
+//! ## 写边界
 //!
-//! 写操作 / Key / 删库**根本没有路由** —— 没有路由就调不到，比"路由里判断一下"更难出漏。
+//! 写操作只有「发消息」和「停止生成」两条路由（都走桌面生成链路）；
+//! Key / 删库 / 改设定**根本没有路由** —— 没有路由就调不到，比"路由里判断一下"更难出漏。
+//! 第一版是纯只读，2026-12-02 起加了这两条写路由。
 
 use axum::body::Bytes;
 use axum::extract::Path;
@@ -54,7 +56,8 @@ const MAX_FAILS: u32 = 3;
 const CFG_TOKEN: &str = "mobile.pair_token";
 const CFG_REMOTE: &str = "mobile.pair_remote";
 
-/// 配对状态（进程内，重启即清空 —— 重启后本来就要重新配）
+/// 配对状态（进程内；重启时 `restore_pairing()` 会从 `library.db` 恢复 token，
+/// 所以重启后手机不用重新输码，只有当前这一枚配对码会作废）
 #[derive(Debug)]
 struct Pairing {
     /// 当前有效码（6 位数字）
@@ -850,7 +853,7 @@ mod tests {
         }
     }
 
-    /// 只读边界：写操作/删库/Key 这些**根本没有路由**。
+    /// 写边界：写路由只有 send / cancel；删库 / Key / 直接生成这些**根本没有路由**。
     #[tokio::test]
     async fn no_write_route_exists() {
         let base = spawn_test_server().await;
@@ -859,7 +862,7 @@ mod tests {
             assert_eq!(
                 r.status(),
                 404,
-                "{path} 不该存在（只读版不提供写/Key 路由）"
+                "{path} 不该存在（手机端不提供删库/Key/直接生成路由，只有 send 与 cancel）"
             );
         }
     }

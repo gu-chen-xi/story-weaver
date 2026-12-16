@@ -2,7 +2,7 @@
 //
 // 为什么放在 App 这一层：`mobile-send` 的监听原来挂在 `useGeneration` 里，而它只在
 // **剧情页**（`view === "story"`）挂载。用户去「设置 → 📱 手机连接」看配对码时，剧情页
-// 根本没渲染 → 手机发来的消息**没人接**，8 秒兜底就报「电脑上没接住这条消息」。
+// 根本没渲染 → 手机发来的消息**没人接**，等后端兜底超时就报「电脑上没接住这条消息」（当时 8 秒，现为 20 秒）。
 // 实测踩到（E-UI-41）。
 //
 // 现在：App 层常驻监听 →
@@ -34,7 +34,7 @@ async function rejectPhone(requestId: string | undefined, reason: string) {
   try {
     await invoke<boolean>("mobile_reject", { requestId, reason });
   } catch (e) {
-    expectedError("把拒绝理由送回手机失败（8 秒兜底还会再收一次）", e);
+    expectedError("把拒绝理由送回手机失败（后端 20 秒兜底还会再收一次）", e);
   }
 }
 

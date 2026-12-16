@@ -106,12 +106,13 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
     try {
       await invoke<boolean>("mobile_reject", { requestId, reason });
     } catch (e) {
-      expectedError("把拒绝理由送回手机失败（后端 8 秒兜底还会再收一次）", e);
+      expectedError("把拒绝理由送回手机失败（后端 20 秒兜底还会再收一次）", e);
     }
   };
 
-  /** 手机插进来时等桌面这次收尾（Rust 侧已经把它标记取消）。
-   *  最多等 2 秒，等不到就接着开 —— 按设计「手机赢」，不能让手机一直干等。 */
+  /** 等桌面这次收尾（最多等 2 秒）。
+   *  2026-12-15 起不再"手机赢"：正常路径上桌面在生成时手机发送会被 gen_bus 直接拒（409），
+   *  这里只是竞态兜底（手机已登记、桌面的收尾还没 return 的窗口），等它退干净再接着走。 */
   const waitDesktopIdle = async (ms = 2000) => {
     const until = Date.now() + ms;
     while (genRequestRef.current && Date.now() < until) {
@@ -131,9 +132,10 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
     }
 
     // 手机看的是哪一天，生成就发在哪一天。
-    // **同故事不同天**：让桌面跟着切过去（"手机赢"，设计 §2 / §8.2）—— 不切的话回复会写进
+    // **同故事不同天**：让桌面跟着切过去（手机是遥控器，设计 §8.2）—— 不切的话回复会写进
     // 桌面当前那一天，手机上永远看不到（E-UI-39）。
-    // **不同故事**：拒掉并把理由推回手机 —— 悄悄把桌面正在写的故事整个换掉风险太大。
+    // **不同故事**：正常由 `useMobileBridge` 先把桌面切到手机那个故事（跨故事可发）；
+    // 走到下面这个拒绝分支 = 桥没切成功（或调用方没走桥），把理由推回手机，别悄悄换掉桌面正在写的故事。
     let storyId = currentStory.id;
     let nodeId = node.id;
     if (forwarded && fwd?.storyId != null && fwd.nodeId != null) {
@@ -151,7 +153,8 @@ export function useGeneration(deps: UseGenerationDeps): UseGenerationResult {
     // **正在生成中不允许再发**（《现状说明》5.3：连点两次会并发两条流 → 正文串行/重复）
     if (genRequestRef.current) {
       if (!forwarded) { setMsg("⚠ 正在生成中，请等它结束，或点「⏹ 停止」"); return; }
-      // 手机赢（设计 §2）：Rust 侧已经把桌面这次标记取消，等它收尾再开新的一条，
+      // 2026-12-15 起不再"手机赢"：规则是"任何一边在生成，另一边只能先停"。
+      // 手机发送在 gen_bus 那层就被拒了，能走到这里只剩竞态窗口 —— 等桌面这次收尾，
       // 不然两条的 finally / 撤回逻辑会互相踩。
       await waitDesktopIdle();
     }
