@@ -500,12 +500,28 @@ async fn node_messages(headers: HeaderMap, Path((id, nid)): Path<(String, i64)>)
         return unauthorized();
     }
     match crate::timeline::list_messages(&id, nid).await {
-        Ok(msgs) => Json(json!({ "ok": true, "messages": msgs })).into_response(),
+        Ok(msgs) => {
+            // 诊断（2026-12-16）：手机每次 reload（changed / hello / done 后）都会来这里拉一次。
+            // 和 "[mobile] changed 广播" 的时间戳对比 → 看"同步延迟"是在 SSE 送达还是手机处理。
+            crate::trace_ts(&format!(
+                "[mobile] GET messages story={id} node={nid} n={}",
+                msgs.len()
+            ));
+            Json(json!({ "ok": true, "messages": msgs })).into_response()
+        }
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "ok": false, "error": format!("读取消息失败：{e}") })),
         )
             .into_response(),
+    }
+}
+
+/// SSE 连接被丢掉时打一条日志（客户端断开 / hyper 把流丢掉 → Drop）。
+struct SseLogGuard;
+impl Drop for SseLogGuard {
+    fn drop(&mut self) {
+        crate::trace_ts("[mobile] SSE 断开");
     }
 }
 
@@ -545,7 +561,8 @@ async fn events(
         )
     });
     let rx = crate::gen_bus::subscribe();
-    let rest = stream::unfold(rx, |mut rx| async move {
+    crate::trace_ts("[mobile] SSE 连上");
+    let rest = stream::unfold((rx, SseLogGuard), |(mut rx, guard)| async move {
         loop {
             match rx.recv().await {
                 Ok(ev) => {
@@ -553,7 +570,7 @@ async fn events(
                         Ok::<_, std::convert::Infallible>(
                             SseEvent::default().event(ev.name()).data(ev.payload()),
                         ),
-                        rx,
+                        (rx, guard),
                     ))
                 }
                 // 订阅者跟不上时丢帧继续（宁可少几帧，也别断流）

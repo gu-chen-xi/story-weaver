@@ -1593,6 +1593,9 @@ async fn delete_message(storyId: String, messageId: i64) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     // 2026-12-16（E-UI-49）：桌面删了消息 → 广播给手机；手机正在看那天就重拉
     if let Some(node_id) = node {
+        crate::trace_ts(&format!(
+            "[mobile] changed 广播（删）story={storyId} node={node_id} msg={messageId}"
+        ));
         crate::gen_bus::notify_changed(&storyId, node_id);
     }
     Ok(())
@@ -1610,6 +1613,9 @@ async fn update_message(
         .map_err(|e| e.to_string())?;
     // 2026-12-16（E-UI-49）：桌面改了消息 → 同样广播给手机
     if let Some(node_id) = node {
+        crate::trace_ts(&format!(
+            "[mobile] changed 广播（改）story={storyId} node={node_id} msg={messageId}"
+        ));
         crate::gen_bus::notify_changed(&storyId, node_id);
     }
     // 2026-11-19：改历史剧情也算最近编辑
@@ -2738,6 +2744,16 @@ fn trace(msg: &str) {
     {
         let _ = f.write_all(line.as_bytes());
     }
+}
+
+/// 带毫秒时间戳的 trace（诊断"手机同步延迟"之类：对比"广播时刻"和"手机来拉数据"的时刻）。
+/// 时间戳 = Unix epoch 毫秒（UTC）；读日志时自己换算本地时间。
+pub(crate) fn trace_ts(msg: &str) {
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    trace(&format!("[ts={ms}] {msg}"));
 }
 
 /// 装一个 panic 钩子：把 panic 信息也写进上面那份日志（release 版默认看不到 panic）。
