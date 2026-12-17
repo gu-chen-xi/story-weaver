@@ -1651,7 +1651,13 @@ async fn create_interlude_node(
 async fn delete_timeline_node(storyId: String, nodeId: i64) -> Result<(), String> {
     timeline::delete_timeline_node(&storyId, nodeId)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    // 2026-12-17（E-UI-49 续）：删整天也通知手机（删单条 / 改内容已有；删整天之前漏了）
+    crate::trace_ts(&format!(
+        "[mobile] changed 广播（删天）story={storyId} node={nodeId}"
+    ));
+    crate::gen_bus::notify_changed(&storyId, nodeId);
+    Ok(())
 }
 
 // ===== D 子项：日摘要 / 阶段摘要 =====

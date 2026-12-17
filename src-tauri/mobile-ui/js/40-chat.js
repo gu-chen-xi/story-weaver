@@ -250,13 +250,16 @@ function connectEvents() {
   });
 
   // 2026-12-16（E-UI-49）：桌面删 / 改了消息 → 手机重拉自己正在看的那天
+  // 2026-12-17：一组对话删除会按条广播多次 → 去抖（120ms）合并，只 reload 一次
+  let changedTimer = null;
   es.addEventListener('changed', (e) => {
     try {
       const d = JSON.parse(e.data);
       if (state.view !== 'chat') return;
       if (String(d.storyId) !== String(state.storyId) || Number(d.nodeId) !== Number(state.nodeId)) return;
       if ($('sendBtn').hidden) return; // 正在生成中：别把流式气泡刷掉（done 之后本来就会重拉）
-      void reloadMessages();
+      if (changedTimer) clearTimeout(changedTimer);
+      changedTimer = setTimeout(() => { changedTimer = null; void reloadMessages(); }, 120);
     } catch (_) { /* 丢一条事件不值得打扰用户 */ }
   });
 }

@@ -5,6 +5,8 @@ import App from "./App";
 import { ConfirmProvider } from "./confirm";
 import { ToastProvider } from "./toast";
 import { applyTheme, loadStoredTheme } from "./theme";
+import { invoke } from "@tauri-apps/api/core";
+import { expectedError } from "./lib/errors";
 
 /**
  * 全局错误边界。
@@ -58,7 +60,10 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { err: Error | nu
 }
 
 // 2026-12-17：先套用上次选的外观主题（经典 / 温馨 / 大肥鱼蓝），再渲染。
-applyTheme(loadStoredTheme());
+const bootTheme = loadStoredTheme();
+applyTheme(bootTheme);
+// 2026-12-17：把当前主题落到 configs（手机页从 /m/api/health 读它来换色）
+void invoke("set_config", { key: "ui.theme", value: bootTheme }).catch((e) => expectedError("同步主题到 configs 失败（手机跟色会滞后）", e));
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

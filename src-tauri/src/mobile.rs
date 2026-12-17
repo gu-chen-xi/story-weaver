@@ -310,11 +310,21 @@ async fn page() -> impl IntoResponse {
 }
 
 async fn health() -> impl IntoResponse {
+    // 2026-12-17：带上桌面的外观主题（configs 里的 ui.theme）→ 手机页据此换 CSS 变量
+    let theme = match crate::db::library_pool().await {
+        Ok(pool) => crate::db::get_config(&pool, "ui.theme")
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        Err(_) => String::new(),
+    };
     Json(json!({
         "ok": true,
         "app": "story-weaver",
         "version": env!("CARGO_PKG_VERSION"),
-        "mode": "read-only"
+        "mode": "read-only",
+        "theme": theme
     }))
 }
 

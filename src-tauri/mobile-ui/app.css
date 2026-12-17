@@ -30,7 +30,7 @@ html, body { height: 100%; }
 html { touch-action: manipulation; }
 body { touch-action: manipulation; }
 body {
-  margin: 0; background: var(--win); color: var(--text1);
+  margin: 0; background: var(--app-bg, var(--win)); color: var(--text1);
   font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
   font-variant-numeric: tabular-nums; overscroll-behavior-y: none;
 }
