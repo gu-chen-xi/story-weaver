@@ -355,3 +355,7 @@ WCAG 2.1 AA：正文 ≥ **4.5 : 1**；大字号（≥24px，或 ≥18.66px 粗�
 **切换**：设置弹窗「🎨 外观主题」→ 存 localStorage `ai.theme` → `applyTheme` → `window.location.reload()`；
 `main.tsx` 启动先 `applyTheme(loadStoredTheme())`。App 根背景 = `T.appBg`、内层透明；Sidebar = `T.navBg`；
 StoryPanel 的气泡文字 / 旁白 / 动作 / 独白改为走 token（否则浅色主题下看不清）。
+
+> **读法**：本文件 §1~§9 的色值 / 描述都是**经典**主题的（默认）。四套新主题各有自己的 accent（灰驼棕 / 灰蓝 / 赤陶橙 / 雾青），
+> 但都遵守同一条：**一个界面最多一个强调色** —— 规则一「一屏最多一个橙色主按钮」读作「一屏最多一个**强调色**主按钮」；
+> 规则二「蓝只做功能色」在雾蓝纸 / 墨青夜主题里 `accent` 本身是冷色，那条读作「功能色不抢强调色的活」。

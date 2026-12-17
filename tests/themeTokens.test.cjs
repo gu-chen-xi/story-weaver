@@ -88,3 +88,25 @@ test("T 的每个键名附近都有注释（新加 token 时说明用途）", ()
   });
   assert.deepEqual(bare, [], `这些 token 附近没有注释说明用途，加一句：${bare.join("、")}`);
 });
+
+// 2026-12-17 批次 A/B：浅色主题下会出问题的「纯色字面量」已经改走 token（T.*）。
+// 这里盯住别回潮 —— 每个文件列出已清掉的写死色值，出现任何一个就红。
+test("纯色字面量收口不回退：已 token 化的文件里不许再出现那些写死色值", () => {
+  const banned = {
+    "views/StoriesPage.tsx": ["#14171d"],
+    "views/PromptPoolCompare.tsx": ["#14171d", "#12151a", "#10131a", "#9fb4d8", "#ffb37a", "#ff9d96"],
+    "views/ParamsPage.tsx": ["#ffd7ad", "#ffb877", "#ffc078", "#ff9a45"],
+    "views/StoryInput.tsx": ["#131a2a"],
+    "views/TimelineTree.tsx": ["#F59E0B", "#EA6668"],
+    "views/WorldPage.tsx": ["#ff9d97", "#1e222a"],
+    "views/CharsPage.tsx": ["#1e222a"],
+    "views/ProposalsPage.tsx": ["#7ddf9c"],
+  };
+  const bad = [];
+  for (const [rel, lits] of Object.entries(banned)) {
+    const file = join(srcDir, rel);
+    const text = readFileSync(file, "utf8");
+    for (const lit of lits) if (text.includes(lit)) bad.push(`${rel} → ${lit}`);
+  }
+  assert.deepEqual(bad, [], "这些地方又写死了浅色主题下会出问题的字面色值，请用 T.*：\n  " + bad.join("\n  "));
+});

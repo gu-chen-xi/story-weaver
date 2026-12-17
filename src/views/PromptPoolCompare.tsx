@@ -108,7 +108,7 @@ export function PromptPoolCompare(props: { storyId?: number | null; aiRole?: str
     ) : (
       d.differing.map((x) => (
         <div key={x.title} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 10, alignItems: "flex-start" }}>
-          {cell(x.title, x.global, "#9fb4d8")}
+          {cell(x.title, x.global, T.infoSoft)}
           {cell(x.title, x.role, T.gold)}
         </div>
       ))

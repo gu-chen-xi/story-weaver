@@ -369,7 +369,7 @@ export function ParamsPage(props: ParamsPageProps) {
                     <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", background: T.panel2, borderTop: `1px solid ${T.lineSoft}`, fontSize: 10.5, color: T.text2 }}>
                       <i style={{ width: 8, height: 8, borderRadius: 2, background: T.accent }} />本次输入 <span style={{ color: T.text3 }}>{fmt(userTokens)} token</span>
                     </div>
-                    <div style={{ padding: "10px 16px", fontFamily: "monospace", fontSize: 11, lineHeight: 1.9, whiteSpace: "pre-wrap", color: T.accent, borderLeft: "2px solid #ffd7ad" }}>{lastUser?.content || dbg.user_text}</div>
+                    <div style={{ padding: "10px 16px", fontFamily: "monospace", fontSize: 11, lineHeight: 1.9, whiteSpace: "pre-wrap", color: T.accent, borderLeft: `2px solid ${T.accent}` }}>{lastUser?.content || dbg.user_text}</div>
                   </div>
                   <div style={{ display: "flex", gap: 14, flexWrap: "wrap", padding: "10px 14px", borderTop: `1px solid ${T.line}`, background: T.panel2, fontSize: 10.5, color: T.text3 }}>
                     <span>输入 {fmt(usedTokens)}</span>
