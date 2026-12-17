@@ -1,43 +1,44 @@
-// 外观主题守卫（2026-12-17）：三套色板（经典 / 温馨 / 大肥鱼蓝）的结构与对比度。
+// 外观主题守卫（2026-12-17；二版：用户 theme-preview.html 的 4 套「新配色」）。
 //
-// 为什么要测：
-//   ① 新主题**只许动**背景 / 表面 / 文字那组 token —— accent（品牌橙）等是经典值，
-//      组件里还有按经典橙写的 rgba 暖色配方，换了会半橙半蓝；
-//   ② 换主题后文字对比度不能比经典差（否则深色底上字看不清）；
-//   ③ applyTheme 能把 T 改对、回经典能复原（防漏 Object.assign 某几个字段）。
+// 五套：经典（默认）/ 暖驼纸·浅 / 雾蓝纸·浅 / 炭褐夜·深 / 墨青夜·深。
+// 守：① 主题 id 齐全；② 覆盖的 key 都是 T 里真实存在的 token（防拼错）；
+//     ③ applyTheme 能切、回经典能复原；④ 主文字对比度达标（正文 ≥ 7，次文 ≥ 4.5，弱文 ≥ 3.5）；
+//     ⑤ 一个界面只有一个强调色：没有第二套 accent 名字（accent2 映射为 accentHi，只是主按钮渐变终点）。
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const theme = require("../.tmp/fe-tests/src/theme.js");
 
-test("三套主题都在：经典 / 温馨 / 大肥鱼蓝", () => {
-  assert.deepEqual(theme.THEMES.map((t) => t.id), ["classic", "warm", "blue"]);
-  for (const id of ["warm", "blue"]) assert.equal(typeof theme.THEME_OVERRIDES[id], "object");
+test("五套主题都在：经典 / 暖驼纸 / 雾蓝纸 / 炭褐夜 / 墨青夜", () => {
+  assert.deepEqual(theme.THEMES.map((t) => t.id), ["classic", "paper", "haze", "coal", "night"]);
+  for (const id of ["paper", "haze", "coal", "night"]) assert.equal(typeof theme.THEME_OVERRIDES[id], "object");
 });
 
-test("新主题只动背景 / 表面 / 文字那组 token（不动 accent / 语义色）", () => {
-  const allowed = new Set([
-    "win", "inset", "fill", "panel", "raise", "panel2", "lineSoft", "panel3", "line", "lineStrong",
-    "text1", "text2", "text3", "aiBubble",
-  ]);
+test("主题覆盖的 key 都得是 T 里真实存在的 token（防拼错）", () => {
   for (const [id, ov] of Object.entries(theme.THEME_OVERRIDES)) {
-    for (const k of Object.keys(ov)) {
-      assert.ok(k in theme.T, `${id}.${k} 不是 T 的 token（拼错了？）`);
-      assert.ok(allowed.has(k), `${id}.${k} 不在「背景 / 文字」允许组里 —— 新主题不改 accent / 语义色`);
-    }
+    for (const k of Object.keys(ov)) assert.ok(k in theme.T, `${id}.${k} 不是 T 的 token（拼错了？）`);
   }
 });
 
-test("applyTheme：切换改 T 的值，回经典复原；accent 始终是经典值", () => {
+test("只有一个强调色：没有 accent2 这种第二套强调（accent2 只映射成 accentHi）", () => {
+  assert.ok(!("accent2" in theme.T), "T 里不该有 accent2 —— accent2 只当 accentHi 用（主按钮渐变终点）");
+  for (const id of ["paper", "haze", "coal", "night"]) {
+    const ov = theme.THEME_OVERRIDES[id];
+    assert.ok(ov.accent, `${id} 必须给 accent`);
+    assert.ok(!("accent2" in ov), `${id} 不许再带 accent2`);
+    assert.ok(ov.accentHi, `${id} 要给 accentHi（= preview 的 accent2）`);
+  }
+});
+
+test("applyTheme：每套都能切、回经典能复原", () => {
   const base = { ...theme.T };
-  theme.applyTheme("warm");
-  assert.equal(theme.T.win, theme.THEME_OVERRIDES.warm.win);
-  assert.equal(theme.T.accent, base.accent);
-  assert.equal(theme.currentThemeId(), "warm");
-  theme.applyTheme("blue");
-  assert.equal(theme.T.win, theme.THEME_OVERRIDES.blue.win);
-  assert.notEqual(theme.T.win, theme.THEME_OVERRIDES.warm.win);
-  assert.equal(theme.T.accent, base.accent);
+  for (const id of ["paper", "haze", "coal", "night"]) {
+    theme.applyTheme(id);
+    assert.equal(theme.currentThemeId(), id);
+    assert.equal(theme.T.win, theme.THEME_OVERRIDES[id].win);
+    assert.equal(theme.T.accent, theme.THEME_OVERRIDES[id].accent);
+    assert.equal(theme.T.appBg, theme.THEME_OVERRIDES[id].appBg);
+  }
   theme.applyTheme("classic");
   assert.deepEqual({ ...theme.T }, base);
   assert.equal(theme.currentThemeId(), "classic");
@@ -54,14 +55,13 @@ function contrast(a, b) {
   return (x + 0.05) / (y + 0.05);
 }
 
-test("两套新主题的文字对比度不低于经典", () => {
-  const base = { ...theme.T };
-  const c0 = { t1: contrast(base.text1, base.win), t2: contrast(base.text2, base.win), t3: contrast(base.text3, base.win) };
-  for (const id of ["warm", "blue"]) {
+test("每套主题的正文 / 次文 / 弱文 对比度达标（对 panel）", () => {
+  for (const id of ["classic", "paper", "haze", "coal", "night"]) {
     theme.applyTheme(id);
-    assert.ok(contrast(theme.T.text1, theme.T.win) >= c0.t1, `${id} text1 对比度比经典差`);
-    assert.ok(contrast(theme.T.text2, theme.T.win) >= c0.t2, `${id} text2 对比度比经典差`);
-    assert.ok(contrast(theme.T.text3, theme.T.win) >= c0.t3, `${id} text3 对比度比经典差`);
+    const p = theme.T.panel;
+    assert.ok(contrast(theme.T.text1, p) >= 7, `${id} text1 对比度不足`);
+    assert.ok(contrast(theme.T.text2, p) >= 4.5, `${id} text2 对比度不足`);
+    assert.ok(contrast(theme.T.text3, p) >= 3.5, `${id} text3 对比度不足`);
   }
   theme.applyTheme("classic");
 });

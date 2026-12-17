@@ -33,7 +33,7 @@ export type SidebarProps = {
 export function Sidebar(props: SidebarProps) {
   const { complianceAck, currentStory, goHome, loadCloudConfig, loadComplianceAck, loadDebug, loadGenerators, loadProposals, navItems, pendingGroups, setGenProbe, setShowSettings, setView, view } = props;
   return (
-      <div style={{ width: 200, borderRight: `1px solid ${T.line}`, display: "flex", flexDirection: "column", background: T.panel, flexShrink: 0 }}>
+      <div style={{ width: 200, borderRight: `1px solid ${T.line}`, display: "flex", flexDirection: "column", background: T.navBg, flexShrink: 0 }}>
         <div onClick={goHome} title="回到首页" style={{ padding: "14px 16px 12px", borderBottom: `1px solid ${T.lineSoft}`, cursor: "pointer" }}>
           {/* Logo：鲸（大肥鱼图标集的签名）—— 点它回首页 */}
           <div style={{ fontWeight: 700, fontSize: 14, letterSpacing: 0.4, display: "flex", alignItems: "center", gap: 7 }}>

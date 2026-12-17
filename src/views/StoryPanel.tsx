@@ -360,7 +360,7 @@ export function StoryPanel(props: StoryPanelProps) {
               >
                 <Icon name="hourglass" size={13} /> 插入事件
               </button>
-              <button onClick={addInterlude} style={{ padding: "3px 12px", fontSize: 12, borderRadius: 14, border: `1px dashed ${T.danger}`, background: "transparent", color: "#c98a80", cursor: "pointer", fontFamily: "inherit" }}><Icon name="film" size={13} /> 插入插曲</button>
+              <button onClick={addInterlude} style={{ padding: "3px 12px", fontSize: 12, borderRadius: 14, border: `1px dashed ${T.danger}`, background: "transparent", color: T.danger, cursor: "pointer", fontFamily: "inherit" }}><Icon name="film" size={13} /> 插入插曲</button>
               {/* v3.5.7：删除**当前这一天**（旧「天数排」每颗药丸上的 × 撤掉后，
                   删除入口就没了）。放这里是因为：目标唯一、位置固定、不会误点；
                   想删任意一天 → 右键药丸。 */}
@@ -476,7 +476,7 @@ export function StoryPanel(props: StoryPanelProps) {
                         </div>
                       )}
                       {(m.role !== "user" || stripDirector(m.content)) && (
-                    <div style={{ padding: "11px 14px", borderRadius: 14, fontSize: 13.5, lineHeight: 1.75, wordBreak: "break-word", position: "relative", background: m.role === "user" ? "linear-gradient(135deg,#3573ee,#2b5fd0)" : T.aiBubble, border: m.role === "user" ? "none" : `1px solid ${T.lineSoft}`, borderTopLeftRadius: m.role === "user" ? 14 : 5, borderTopRightRadius: m.role === "user" ? 5 : 14, color: m.role === "user" ? "#fff" : "#dfe3ec", boxShadow: m.role === "user" ? "0 4px 14px rgba(47,111,235,.24)" : "none" }}>
+                    <div style={{ padding: "11px 14px", borderRadius: 14, fontSize: 13.5, lineHeight: 1.75, wordBreak: "break-word", position: "relative", background: m.role === "user" ? T.accentSoft : T.aiBubble, border: `1px solid ${T.lineSoft}`, borderTopLeftRadius: m.role === "user" ? 14 : 5, borderTopRightRadius: m.role === "user" ? 5 : 14, color: T.text1, boxShadow: "none" }}>
                       {m.role === "user" ? (
                       <span style={{ whiteSpace: "pre-wrap" }}>{stripDirector(cleanBody(m.content))}</span>
                     ) : (
@@ -485,16 +485,16 @@ export function StoryPanel(props: StoryPanelProps) {
                           b.type === "speaker" ? (
                             <div key={bi} style={{ fontSize: 12, fontWeight: 700, color: T.accent, margin: "10px 0 2px", letterSpacing: 1 }}>{b.text}</div>
                           ) : b.type === "narr" ? (
-                            <div key={bi} style={{ color: "#9aa3b2", lineHeight: 1.8, marginBottom: 8 }}>{b.text}</div>
+                            <div key={bi} style={{ color: T.text2, lineHeight: 1.8, marginBottom: 8 }}>{b.text}</div>
                           ) : b.type === "action" ? (
-                            <div key={bi} style={{ color: "#8a91a1", fontStyle: "italic", lineHeight: 1.8, marginBottom: 8 }}>{b.text}</div>
+                            <div key={bi} style={{ color: T.text3, fontStyle: "italic", lineHeight: 1.8, marginBottom: 8 }}>{b.text}</div>
                           ) : b.type === "inner" ? (
                             /* 沉浸式心声（角色内心原声）：斜体 + 暖玫瑰色 + 左侧竖线，与旁白/动作区分 */
-                            <div key={bi} style={{ color: "#d9a7bd", fontStyle: "italic", lineHeight: 1.8, marginBottom: 8, paddingLeft: 10, borderLeft: "2px solid rgba(217,167,189,.45)" }}>{b.text}</div>
+                            <div key={bi} style={{ color: T.inner, fontStyle: "italic", lineHeight: 1.8, marginBottom: 8, paddingLeft: 10, borderLeft: `2px solid ${T.innerLine}` }}>{b.text}</div>
                           ) : (
                             <div key={bi} style={{ marginBottom: 8, lineHeight: 1.8 }}>
                               <span style={{ display: "inline-block", fontSize: 11, fontWeight: 600, color: T.accent, background: T.accentSoft, padding: "1px 8px", borderRadius: 9, marginRight: 8, verticalAlign: 1 }}>{b.name}</span>
-                              <span style={{ color: "#dfe3ec" }}>{b.text}</span>
+                              <span style={{ color: T.text1 }}>{b.text}</span>
                             </div>
                           )
                         )}
@@ -525,7 +525,7 @@ export function StoryPanel(props: StoryPanelProps) {
                             const dir = pd.director || "（未记录）";
                             const add = pd.extra || "（无）";
                             return (
-                              <div key={pd.id} style={{ marginTop: 6, border: `1px dashed ${T.line}`, borderRadius: 10, background: "#15181e", padding: "8px 11px", fontSize: 11.5, lineHeight: 1.75, color: T.text2 }}>
+                              <div key={pd.id} style={{ marginTop: 6, border: `1px dashed ${T.line}`, borderRadius: 10, background: T.panel2, padding: "8px 11px", fontSize: 11.5, lineHeight: 1.75, color: T.text2 }}>
                                 <div>📨 用户：{myN} 请求赦免刚刚那笔「{pd.kind || "导演"}」代价</div>
                                 <div>当时「{myN}」对你使用的导演指令是「{dir}」，注意这里是当时的情况，不是现在，现在同意与否在于你是否真的同意</div>
                                 <div>这是单独的模块判断：判断你是否原谅刚刚那条导演指令（以及你为它付的代价）</div>

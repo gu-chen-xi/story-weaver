@@ -68,6 +68,10 @@ export const T = {
   dangerLineStrong: "rgba(240,85,77,.55)", // 红描边·强（4 处：设置页输入框）
 
   aiBubble: "#23272f", // AI 对话气泡底
+  appBg: "#16181d", // 应用根背景（主题可给渐变；经典 = 同 win 的纯色）
+  navBg: "#1c1f26", // 侧栏 / 导航栏底（经典 = panel）
+  inner: "#d9a7bd", // 内心独白的玫瑰色
+  innerLine: "rgba(217,167,189,.45)", // 内心独白左侧竖线
 };
 
 /**
@@ -78,42 +82,199 @@ export const T = {
  */
 export const GRAD_ACCENT = "linear-gradient(135deg,#FF7A18,#ff9a45)";
 
-// ===== 外观主题（2026-12-17）=====
+// ===== 外观主题（2026-12-17，二版：按用户 theme-preview.html 的 4 套「新配色」）=====
 //
-// 三套：**经典**（冷灰，默认；上面 T 的字面量就是它）/ **温馨**（暖棕底）/ **大肥鱼蓝**（深海蓝底）。
-// 两套新主题**只动「背景 / 表面 / 文字」那一组 token** —— accent（品牌橙）等保持经典值：
-// 组件里还有不少按经典橙写的 `rgba(255,122,24,…)` 暖色配方，换 accent 会半橙半蓝。
+// 五套：经典（冷灰，默认）/ 暖驼纸·浅 / 雾蓝纸·浅 / 炭褐夜·深 / 墨青夜·深。
+// 四套新配色来自用户做的 theme-preview.html（新增 appBg / navBg / inner / innerLine 四个 token）。
+// 规则：**一个界面最多一个强调色** —— 主强调色只有 accent；preview 的 accent2 只当 accentHi
+// （主按钮渐变的终点），不再多一套强调色。inner / innerLine 是「内心独白」的玫瑰色，不是强调色。
 //
-// 运行时 `T` 是**可变对象**：`applyTheme()` 先把经典值写回、再叠上所选主题的覆盖。
-// 组件渲染时读 `T.xxx`（没有 memo 住颜色），所以「切换 → 重新加载界面」就整体生效。
-// 切换入口：设置弹窗的「🎨 外观主题」（存 localStorage `ai.theme`，main.tsx 启动时读）。
+// 运行时 T 是可变对象：applyTheme(id) 先把经典值写回，再叠 THEME_OVERRIDES[id]。
 
-export type ThemeId = "classic" | "warm" | "blue";
+export type ThemeId = "classic" | "paper" | "haze" | "coal" | "night";
 
 /** 主题列表（设置页的按钮） */
 export const THEMES: { id: ThemeId; label: string; hint: string }[] = [
   { id: "classic", label: "经典 · 冷灰", hint: "原来的深色（默认）" },
-  { id: "warm", label: "温馨 · 暖棕", hint: "暖色背景：像灯下翻书" },
-  { id: "blue", label: "大肥鱼蓝 · 深海", hint: "深海蓝背景：大肥鱼的颜色" },
+  { id: "paper", label: "暖驼纸 · 浅", hint: "浅奶油纸底 + 暖光；主色 灰驼棕" },
+  { id: "haze", label: "雾蓝纸 · 浅", hint: "冷灰白纸底；主色 灰蓝" },
+  { id: "coal", label: "炭褐夜 · 深", hint: "近黑咖底 + 赤陶橙" },
+  { id: "night", label: "墨青夜 · 深", hint: "近黑蓝底 + 雾青" },
 ];
 
-/**
- * 两套新配色：**只覆盖背景 / 表面 / 文字**（win / inset / fill / panel / raise / panel2 /
- * lineSoft / panel3 / line / lineStrong / text1-3 / aiBubble）。其它 token 沿用经典值。
- * 对比度：text1 / text2 / text3 对 win 分别约 15 / 8~9 / 4.4~5.5（均 ≥ 经典）。
- */
+/** 四套新配色（值来自用户 theme-preview.html 的「新配色」；accent2 → accentHi） */
 export const THEME_OVERRIDES: Record<Exclude<ThemeId, "classic">, Partial<typeof T>> = {
-  warm: {
-    win: "#1a1512", inset: "#14100d", fill: "#221b16", panel: "#251d17", raise: "#2b221b",
-    panel2: "#2e241d", lineSoft: "#342a21", panel3: "#3a2e24", line: "#42352a", lineStrong: "#54453a",
-    text1: "#f2e9dd", text2: "#c0ad9b", text3: "#8d7a69",
-    aiBubble: "#2a211a",
+  paper: {
+    appBg: "linear-gradient(170deg,#f8f2e8 0%,#f1e9dc 55%,#ede4d4 100%)",
+    win: "#f1e9dc",
+    navBg: "#e5d6bf",
+    panel: "#fffdf8",
+    raise: "#fffefb",
+    panel2: "#f5eee2",
+    panel3: "#e9dfcf",
+    fill: "#faf5ec",
+    inset: "#e8ddcc",
+    aiBubble: "#fffdf8",
+    lineSoft: "#eae1d1",
+    line: "#dbceb9",
+    lineStrong: "#c2b094",
+    text1: "#33291d",
+    text2: "#5d4e3c",
+    text3: "#6b5842",
+    accent: "#755231",
+    accentHi: "#8f6c44",
+    accentSoft: "#e4d3b8",
+    onAccent: "#fffaf0",
+    inner: "#97525f",
+    innerLine: "rgba(151,82,95,.45)",
+    ok: "#4a6d4a",
+    okSoft: "#e7ecdd",
+    warn: "#8a641c",
+    danger: "#a8453a",
+    dangerSoft: "#f3e2da",
+    info: "#4d6f9e",
+    purple: "#715a94",
+    teal: "#487274",
+    shadowModal: "0 12px 28px rgba(96,74,48,.13)",
+    infoSoft: "#4d6f9e",
+    purpleSoft: "#715a94",
+    amber: "#8a641c",
+    gold: "#755231",
+    okLine: "#4a6d4a",
+    okText: "#4a6d4a",
+    dangerLine: "#a8453a",
+    dangerText: "#a8453a",
+    dangerLineMid: "#a8453a",
+    dangerLineStrong: "#a8453a",
   },
-  blue: {
-    win: "#0f1a2b", inset: "#0a1420", fill: "#152437", panel: "#182a40", raise: "#1c3149",
-    panel2: "#203853", lineSoft: "#243c58", panel3: "#284665", line: "#2f5072", lineStrong: "#3f6590",
-    text1: "#e6f0fc", text2: "#a9bdd6", text3: "#7893b3",
-    aiBubble: "#1a2e47",
+  haze: {
+    appBg: "linear-gradient(170deg,#f4f7fa 0%,#edf1f6 55%,#e8edf3 100%)",
+    win: "#edf1f6",
+    navBg: "#dde4ec",
+    panel: "#fcfdfe",
+    raise: "#fefeff",
+    panel2: "#eef2f6",
+    panel3: "#dfe6ee",
+    fill: "#f7f9fb",
+    inset: "#dbe3ec",
+    aiBubble: "#fcfdfe",
+    lineSoft: "#e3e9f0",
+    line: "#d0d9e3",
+    lineStrong: "#b3c0ce",
+    text1: "#1f2a36",
+    text2: "#4a5868",
+    text3: "#556477",
+    accent: "#3c5d84",
+    accentHi: "#4f7199",
+    accentSoft: "#d7e1ec",
+    onAccent: "#f7fafc",
+    inner: "#8a4a6b",
+    innerLine: "rgba(138,74,107,.45)",
+    ok: "#3a6e54",
+    okSoft: "#e2ece7",
+    warn: "#87641f",
+    danger: "#a6423c",
+    dangerSoft: "#f6e7e5",
+    info: "#3a6aa8",
+    purple: "#65589c",
+    teal: "#3b7484",
+    shadowModal: "0 12px 28px rgba(52,74,102,.14)",
+    infoSoft: "#3a6aa8",
+    purpleSoft: "#65589c",
+    amber: "#87641f",
+    gold: "#3c5d84",
+    okLine: "#3a6e54",
+    okText: "#3a6e54",
+    dangerLine: "#a6423c",
+    dangerText: "#a6423c",
+    dangerLineMid: "#a6423c",
+    dangerLineStrong: "#a6423c",
+  },
+  coal: {
+    appBg: "linear-gradient(170deg,#1c1510 0%,#15100c 55%,#0f0b08 100%)",
+    win: "#15100c",
+    navBg: "#2f241b",
+    panel: "#231b15",
+    raise: "#2a211a",
+    panel2: "#2e241c",
+    panel3: "#3a2d22",
+    fill: "#211913",
+    inset: "#120d09",
+    aiBubble: "#261e16",
+    lineSoft: "#33271c",
+    line: "#403125",
+    lineStrong: "#5a4636",
+    text1: "#f3e8da",
+    text2: "#c9b6a3",
+    text3: "#a28e7a",
+    accent: "#d3874f",
+    accentHi: "#e8a065",
+    accentSoft: "#3b2a1c",
+    onAccent: "#1d0f05",
+    inner: "#f2a58e",
+    innerLine: "rgba(242,165,142,.42)",
+    ok: "#63b27a",
+    okSoft: "#1f2b1d",
+    warn: "#e0b25f",
+    danger: "#e0705f",
+    dangerSoft: "#3a2019",
+    info: "#86a8d6",
+    purple: "#b39bd6",
+    teal: "#78b0b8",
+    shadowModal: "0 14px 34px rgba(0,0,0,.45)",
+    infoSoft: "#86a8d6",
+    purpleSoft: "#b39bd6",
+    amber: "#e0b25f",
+    gold: "#d3874f",
+    okLine: "#63b27a",
+    okText: "#63b27a",
+    dangerLine: "#e0705f",
+    dangerText: "#e0705f",
+    dangerLineMid: "#e0705f",
+    dangerLineStrong: "#e0705f",
+  },
+  night: {
+    appBg: "linear-gradient(170deg,#122030 0%,#0c1722 55%,#08111a 100%)",
+    win: "#0c1722",
+    navBg: "#24394f",
+    panel: "#182733",
+    raise: "#1f3040",
+    panel2: "#223545",
+    panel3: "#2a4054",
+    fill: "#121f2c",
+    inset: "#09131c",
+    aiBubble: "#1a2a38",
+    lineSoft: "#25394b",
+    line: "#30495f",
+    lineStrong: "#48657f",
+    text1: "#e8f0f7",
+    text2: "#aebfce",
+    text3: "#90a5b7",
+    accent: "#85b7c2",
+    accentHi: "#a3ccd6",
+    accentSoft: "#22384a",
+    onAccent: "#07181d",
+    inner: "#f0a8b8",
+    innerLine: "rgba(240,168,184,.42)",
+    ok: "#66bc8f",
+    okSoft: "#1a2f2b",
+    warn: "#e3b968",
+    danger: "#e87a72",
+    dangerSoft: "#382325",
+    info: "#84aee0",
+    purple: "#b3a0e0",
+    teal: "#7fbfd0",
+    shadowModal: "0 14px 34px rgba(0,0,0,.48)",
+    infoSoft: "#84aee0",
+    purpleSoft: "#b3a0e0",
+    amber: "#e3b968",
+    gold: "#85b7c2",
+    okLine: "#66bc8f",
+    okText: "#66bc8f",
+    dangerLine: "#e87a72",
+    dangerText: "#e87a72",
+    dangerLineMid: "#e87a72",
+    dangerLineStrong: "#e87a72",
   },
 };
 
@@ -131,7 +292,7 @@ export function currentThemeId(): ThemeId {
 export function loadStoredTheme(): ThemeId {
   try {
     const raw = localStorage.getItem(THEME_KEY);
-    if (raw === "classic" || raw === "warm" || raw === "blue") return raw;
+    if (raw === "classic" || raw === "paper" || raw === "haze" || raw === "coal" || raw === "night") return raw;
   } catch (e) {
     expectedError("读主题偏好失败（localStorage 不可用）→ 用经典色板", e);
   }
@@ -152,11 +313,10 @@ export function applyTheme(id: ThemeId): void {
   Object.assign(T, BASE_T);
   if (id !== "classic") Object.assign(T, THEME_OVERRIDES[id]);
   currentTheme = id;
-  // global.css 里 html / body 的底色是字面量（防首帧闪白）；这里跟着主题改，盖住那两条。
   if (typeof document !== "undefined") {
-    document.documentElement.style.background = T.win;
+    document.documentElement.style.background = T.appBg;
     document.documentElement.style.color = T.text1;
-    document.body.style.background = T.win;
+    document.body.style.background = T.appBg;
     document.body.style.color = T.text1;
   }
 }

@@ -367,10 +367,10 @@ function App() {
 
     return (
       <>
-      <div style={{ display: "flex", height: "100vh", fontFamily: "system-ui, sans-serif", background: T.win, color: T.text1 }}>
+      <div style={{ display: "flex", height: "100vh", fontFamily: "system-ui, sans-serif", background: T.appBg, color: T.text1 }}>
         <Sidebar {...sidebarProps} />
 
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, background: T.win }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, background: "transparent" }}>
           <AppHeader
             currentStory={currentStory}
             view={view}

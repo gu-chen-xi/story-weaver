@@ -340,27 +340,18 @@ WCAG 2.1 AA：正文 ≥ **4.5 : 1**；大字号（≥24px，或 ≥18.66px 粗�
 
 ---
 
-## 10. 外观主题（2026-12-17 新增）
+## 10. 外观主题（2026-12-17；二版按用户 theme-preview.html 的 4 套新配色）
 
-三套色板都在 `src/theme.ts`：`T`（运行时当前色板，默认=经典）/ `THEME_OVERRIDES`（两套新主题的覆盖）/ `applyTheme(id)`。
+五套：经典（冷灰，默认）/ **暖驼纸 · 浅**（paper）/ **雾蓝纸 · 浅**（haze）/ **炭褐夜 · 深**（coal）/ **墨青夜 · 深**（night）。
+四套新配色来自用户做的 theme-preview.html（值原样搬）；新增 4 个 token：`appBg`（应用根背景，可渐变）、`navBg`（侧栏底）、
+`inner` / `innerLine`（内心独白色 + 左竖线）；preview 的 `accent2` 映射为 `accentHi`（主按钮渐变终点）。
 
-| 主题 id | 名字 | 背景 / 表面 | 说明 |
-|---|---|---|---|
-| `classic` | 经典 · 冷灰 | 本文件 §3 原样（`win #16181d` 等） | **默认**，没动 |
-| `warm` | 温馨 · 暖棕 | 暖棕底（`win #1a1512` / `panel #251d17` / `line #42352a` …） | 暖色文字 `text1 #f2e9dd` |
-| `blue` | 大肥鱼蓝 · 深海 | 深海蓝底（`win #0f1a2b` / `panel #182a40` / `line #2f5072` …） | 冷白文字 `text1 #e6f0fc` |
+**规则：一个界面最多一个强调色** —— 主强调色只有 `accent`，不再引入第二套 accent（没有 accent2 token）；
+`inner` 是内心独白的玫瑰色（不是强调色）。语义色（ok/warn/danger/info/purple/teal）每套主题各自给了适配值。
 
-**只换「背景 / 表面 / 文字」那 14 个 token**（win / inset / fill / panel / raise / panel2 / lineSoft / panel3 / line /
-lineStrong / text1-3 / aiBubble）。accent（品牌橙）/ 语义色 / 遮罩 / 阴影 沿用经典值 —— 组件里还有按经典橙写的
-`rgba(255,122,24,…)` 暖色配方，换 accent 会半橙半蓝（要换得先全部改走 token）。
+`tests/theme.test.cjs` 守：id 齐全、覆盖 key 必须存在、无 accent2、applyTheme 可复原、text1/2/3 对 panel 的对比度达标。
+`tests/mobilePage.test.cjs` 守手机 `app.css :root` ↔ 桌面经典 `T` 对齐（手机仍是经典色）。
 
-`tests/theme.test.cjs` 守着三件事：① 覆盖的 key 必须存在且落在那 14 个里；② `applyTheme` 能切、回经典能复原、
-accent 不变；③ 两套新主题的 text1/2/3 对 win 的对比度不低于经典（text1 ≈ 15、text2 8~9、text3 4.4~5.5）。
-
-**手机端**：`src-tauri/mobile-ui/app.css` 的 `:root` 仍是**经典** T 的副本（12 个变量），
-`tests/mobilePage.test.cjs` 有守卫（`--win` … `--on-accent` ↔ `T.*` 同名同值）；两套新主题暂不下发到手机。
-
-**切换**：设置弹窗 →「🎨 外观主题」三颗按钮 → `saveTheme()` 写 localStorage `ai.theme` → `applyTheme()` →
-`window.location.reload()`。启动时 `main.tsx` 先 `applyTheme(loadStoredTheme())` 再渲染。
-`global.css` 里 html/body 的底色字面量会被 `applyTheme()` 设的 inline style 盖住。
-（为什么 reload：`SECTION_COLORS` 这类常量在模块加载期就把 T 的值算进去了，reload 最稳。）
+**切换**：设置弹窗「🎨 外观主题」→ 存 localStorage `ai.theme` → `applyTheme` → `window.location.reload()`；
+`main.tsx` 启动先 `applyTheme(loadStoredTheme())`。App 根背景 = `T.appBg`、内层透明；Sidebar = `T.navBg`；
+StoryPanel 的气泡文字 / 旁白 / 动作 / 独白改为走 token（否则浅色主题下看不清）。

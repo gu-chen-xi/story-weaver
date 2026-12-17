@@ -68,7 +68,7 @@
 | 55 | **插件按能力域授权**（2026-11-10，**已发版（3.17.0）**） | 白名单从"全局 13 条"变成"**每个插件各自的子集**"：每条命令归属 `ollama` / `portrait-gen` 域，插件必须在 manifest 的 `caps.commandCaps` 里**显式声明**才调得动；宿主给每个插件单独造 `call`（把声明的域烘进闭包），基础 `hostData` 的 `call` 是**默认拒绝**。于是立绘插件调不到 `ollama_*`、数值插件一条也调不到。三条守卫：表自洽 / **按插件扫源码**比对（多调·少声明·声明了不用都红）/ 不许退回全量白名单 | `src/lib/pluginCommands.ts`、`src/lib/pluginInvoke.ts`、`src/views/PluginsPage.tsx`、`src/plugins/types.ts`、`tests/pluginCaps.test.cjs` |
 | 56 | **命令面审计（只许增必要的）**（2026-11-10，**已发版（3.17.0）**） | `tests/commandSurface.test.cjs` 把"注册的命令"与"真实消费者"逐条比对：前端字面量 `invoke` / 插件白名单 / 动态调用登记 / 已知未用登记（每条写原因）。新增一条没人调的命令就红；反向也查"调了但没注册"；**已知未用清单过期（命令已经有人用了）同样红**。现状：159 条注册，18 条不在字面量里 —— 其中 10 个 `dev_*`（release 里直接返回错误）、3 个 `export_story_*`（动态 `cmd` 变量）、5 个走插件白名单（`portrait_update` 已于 2026-11-10 删除） | `tests/commandSurface.test.cjs` |
 | 57 | **手机端（局域网遥控）**（2026-12-16，**已发版（3.19.0）**；2026-12-02 ~ 12-16 开发） | 手机浏览器打开电脑设置页给出的地址（同一 Wi-Fi / 手机热点）→ 输 6 位配对码 → 看故事 / 按天翻剧情 / 发消息；「停止」两边都能按；桌面删 / 改消息、换天、切后台回来、断网重连、换网换 IP 都有对应处理；手机拿不到 Key、不存剧情 | `src-tauri/src/mobile.rs`（内置 HTTP + SSE，绑 `0.0.0.0:17321`，只局域网）、`src-tauri/mobile-ui/`（独立手机页；与桌面共享 `src/lib/messageBubbles.js` / `sensitiveShared.js` 的气泡与打码规则）、`src-tauri/src/gen_bus.rs`（生成总线）、`src/hooks/useMobileBridge.ts`、`docs/design/手机端生成与状态同步.md`、`docs/design/手机连接设计与取舍.md` |
-| 58 | **外观主题**（2026-12-17）：经典（冷灰，默认）/ 温馨（暖棕底）/ 大肥鱼蓝（深海蓝底）三套 | 设置弹窗 →「🎨 外观主题」三颗按钮；切换后刷新界面（localStorage `ai.theme` 记住）。只换背景 / 表面 / 文字那组 token（accent 保持品牌橙） | `src/theme.ts`（`THEME_OVERRIDES` / `applyTheme` / `THEMES`）、`src/views/SettingsModal.tsx`、`src/main.tsx`、`tests/theme.test.cjs`、`tests/mobilePage.test.cjs`（手机配色对齐守卫）、`docs/dev/DESIGN.md` §10 |
+| 58 | **外观主题**（2026-12-17）：经典（冷灰，默认）/ 暖驼纸·浅 / 雾蓝纸·浅 / 炭褐夜·深 / 墨青夜·深 五套 | 设置弹窗 →「🎨 外观主题」三颗按钮；切换后刷新界面（localStorage `ai.theme` 记住）。只换背景 / 表面 / 文字那组 token（accent 保持品牌橙） | `src/theme.ts`（`THEME_OVERRIDES` / `applyTheme` / `THEMES`）、`src/views/SettingsModal.tsx`、`src/main.tsx`、`tests/theme.test.cjs`、`tests/mobilePage.test.cjs`（手机配色对齐守卫）、`docs/dev/DESIGN.md` §10 |
 
 > ⚠ **这张表的维护规矩**：加功能才加行，删功能要删行。**不要**把"计划做"写进来。
 
@@ -1820,7 +1820,7 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - 实机修了一批：iOS 点输入框放大（E-UI-43）、引号台词说话人显示 AI（E-UI-44）、取消生成回滚用户消息（E-UI-45）、桌面 ➤ 发送按钮（E-UI-46）、切后台不刷新 / 断网无提示（E-UI-47）、别天生成串屏（E-UI-48）、换网后还点旧地址（E-UI-50）、Vite watcher EBUSY（E-BUILD-12）。
 - 验证：`cargo test --lib` 660 · `npm test` 324 + 10 · `tsc` 0 · `cargo fmt --check` 0 · `doclinks` 0 断链。遗留见 §2.3。
 
-### 2026-12-17 外观主题：温馨 / 大肥鱼蓝（**经典保留**，未发版）
+### 2026-12-17 外观主题：4 套新配色（暖驼纸 / 雾蓝纸 / 炭褐夜 / 墨青夜）+ 经典 · 未发版
 
 - `src/theme.ts` 新增 `THEME_OVERRIDES` / `applyTheme` / `THEMES` / `loadStoredTheme` / `saveTheme`：三套色板，
   **只换背景 / 表面 / 文字那 14 个 token**（win…lineStrong、text1-3、aiBubble）；accent（品牌橙）等保持经典值。
