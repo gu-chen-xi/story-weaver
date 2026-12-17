@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { reportError } from "../lib/errors";
 import { fmtNum } from "../lib/parse";
-import { T, GRAD_ACCENT } from "../theme";
+import { T, GRAD_ACCENT, applyTheme, loadStoredTheme, saveTheme, THEMES, type ThemeId } from "../theme";
 import { useConfirm } from "../confirm";
 import { MobileConnect } from "./MobileConnect";
 
@@ -56,6 +56,16 @@ export function SettingsModal({ initial, onClose, onOpenData, onApplied, onMsg }
   // 2026-11-30：是否向云端发 `thinking: {"type":"disabled"}`（默认 true）。
   // 为什么要有这个开关：`thinking` 是 DeepSeek 系扩展字段，**OpenAI 官方会对未知参数返 400**。
   const [disableThinking, setDisableThinking] = useState(true);
+  // 2026-12-17：外观主题（经典 / 温馨 / 大肥鱼蓝）
+  const [themeId, setThemeId] = useState<ThemeId>(() => loadStoredTheme());
+  const pickTheme = (id: ThemeId) => {
+    if (id === themeId) return;
+    setThemeId(id);
+    saveTheme(id);
+    applyTheme(id);
+    // 色板在模块加载期就被算进了一些常量（如 SECTION_COLORS）—— 重载一次最稳
+    window.location.reload();
+  };
 
   // 上下文窗口的本地即时校验（原在 App 里算，只被本弹窗使用）
   const cwNumber = Number(ctxWindowInput) || 0;
@@ -171,6 +181,20 @@ export function SettingsModal({ initial, onClose, onOpenData, onApplied, onMsg }
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button onClick={() => setSettingsTab("api")} style={{ padding: "7px 14px", borderRadius: 8, border: `1px solid ${T.line}`, cursor: "pointer", background: settingsTab === "api" ? T.accentSoft : T.fill, color: settingsTab === "api" ? T.accent : T.text2, fontSize: 12.5, fontWeight: settingsTab === "api" ? 600 : 400 }}>🔑 API 设置</button>
             <button onClick={onOpenData} style={{ padding: "7px 14px", borderRadius: 8, border: `1px solid ${T.line}`, cursor: "pointer", background: T.fill, color: T.text2, fontSize: 12.5 }}>💾 数据管理</button>
+          </div>
+          {/* 2026-12-17：外观主题（只换背景/表面/文字那组 token —— 见 theme.ts 的 THEME_OVERRIDES） */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 10px", borderRadius: 8, border: `1px solid ${T.line}`, background: T.fill }}>
+            <span style={{ fontSize: 12, color: T.text2 }}>🎨 外观主题</span>
+            {THEMES.map((th) => (
+              <button key={th.id} onClick={() => pickTheme(th.id)} title={th.hint}
+                style={{ padding: "5px 11px", borderRadius: 7, cursor: "pointer", fontSize: 11.5, fontFamily: "inherit",
+                  border: `1px solid ${themeId === th.id ? T.accent : T.line}`,
+                  background: themeId === th.id ? T.accentSoft : "transparent",
+                  color: themeId === th.id ? T.accent : T.text2 }}>
+                {th.label}
+              </button>
+            ))}
+            <span style={{ fontSize: 10.5, color: T.text3 }}>切换后会刷新界面</span>
           </div>
           {settingsTab === "api" && (
             <div>

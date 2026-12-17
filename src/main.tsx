@@ -4,6 +4,7 @@ import "./global.css";
 import App from "./App";
 import { ConfirmProvider } from "./confirm";
 import { ToastProvider } from "./toast";
+import { applyTheme, loadStoredTheme } from "./theme";
 
 /**
  * 全局错误边界。
@@ -55,6 +56,9 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { err: Error | nu
     );
   }
 }
+
+// 2026-12-17：先套用上次选的外观主题（经典 / 温馨 / 大肥鱼蓝），再渲染。
+applyTheme(loadStoredTheme());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

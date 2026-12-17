@@ -159,3 +159,39 @@ test("桌面设置页：不能把手机说成只读", () => {
   assert.ok(!src.includes("手机端是<b>只读"), "设置页仍把手机说成只读");
   assert.ok(src.includes("也能发消息"), "设置页应说明手机能发消息（生成在电脑上跑）");
 });
+
+// 2026-12-17：手机端配色（app.css 的 :root）是从桌面 theme.ts 的 T 抄过来的（不是共享源）。
+// 守起来：两边同名 token 的值必须一致 —— 改桌面忘了手机就红（反过来也一样，改手机时看这里）。
+test("手机端配色要跟桌面经典色板对齐（app.css :root ↔ theme.ts T）", () => {
+  const css = fs.readFileSync(path.join(UI_DIR, "app.css"), "utf8");
+  const rootBlock = (css.match(/:root\s*\{([\s\S]*?)\}/) || [])[1];
+  assert.ok(rootBlock, "app.css 里找不到 :root 色板");
+  const cssVars = {};
+  for (const m of rootBlock.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) cssVars[m[1]] = m[2].trim();
+
+  const themeSrc = fs.readFileSync(path.join(__dirname, "..", "src", "theme.ts"), "utf8");
+  const start = themeSrc.indexOf("export const T = {");
+  const end = themeSrc.indexOf("\n};", start);
+  assert.ok(start >= 0 && end > start, "theme.ts 里解析不到 T 色板");
+  const tokens = {};
+  for (const m of themeSrc.slice(start, end).matchAll(/^\s{2}(\w+):\s*"([^"]+)"/gm)) tokens[m[1]] = m[2];
+
+  // app.css 的 CSS 变量 → theme.ts 的 token 名
+  const MAP = {
+    "--win": "win", "--panel": "panel", "--line": "line", "--fill": "fill",
+    "--text1": "text1", "--text2": "text2", "--text3": "text3",
+    "--accent": "accent", "--on-accent": "onAccent",
+    "--ok": "ok", "--danger": "danger", "--info": "info",
+  };
+  for (const [cssName, token] of Object.entries(MAP)) {
+    assert.ok(cssName in cssVars, `app.css :root 少了 ${cssName}`);
+    assert.equal(
+      cssVars[cssName], tokens[token],
+      `app.css ${cssName} 与 theme.ts T.${token} 不一致（应改一起改：手机色板是从桌面 T 抄的）`,
+    );
+  }
+  assert.deepEqual(
+    Object.keys(cssVars).sort(), Object.keys(MAP).sort(),
+    "app.css :root 出现了守卫没登记的变量 —— 加色要同步登记 MAP 并跟 theme.ts 对齐",
+  );
+});

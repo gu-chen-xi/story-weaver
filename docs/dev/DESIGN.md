@@ -1,6 +1,6 @@
 # DESIGN · 配色与视觉规范
 
-> 受众：改界面的开发者 / AI agent ｜ 状态：**现行**（规范已定稿；②收口未做，凡未落地处标【目标】）｜ 最后同步：**2026-11-28**
+> 受众：改界面的开发者 / AI agent ｜ 状态：**现行**（规范已定稿；②收口未做，凡未落地处标【目标】）｜ 最后同步：**2026-12-17**（§10 外观主题：经典 / 温馨 / 大肥鱼蓝）
 >
 > **这份文件只回答一个问题：这个颜色该叫什么名字。**
 > 界面风格仍是"全部内联样式 + `src/theme.ts` 色板"（[开发规范](开发规范.md) §1），本文件不改变写法，只给颜色定名字、定用途、定禁区。
@@ -336,3 +336,31 @@ WCAG 2.1 AA：正文 ≥ **4.5 : 1**；大字号（≥24px，或 ≥18.66px 粗�
 | 2026-11-28 | 建立本文件（① 定规范）：五套色源清点、色板命名、三条硬规则、对比度实测、迁移对照表。② 收口待做 |
 | 2026-11-28 | 补 §3.4 语义提醒条（绿/红底配方，**视觉冻结**，只收 token 名）；§6 第 11 项定案 —— 扩 `T.purple` / `T.purpleSoft` / `T.teal`，不做四色循环；§7 明确分支与情绪色**不整**（移出 ②） |
 | 2026-11-28 | **② 收口执行完毕**：裸 hex 455 → 154、裸 rgba 155 → 138；`theme.ts` 补齐 33 个 token + `GRAD_ACCENT`；插件契约 `PluginCardTokens` 补 `fill`。§6 更新为带状态的实际结果，新增 §6.1「有意不动的」；§3.2 `#ffd7ad` 定为**保留原值不合并**；§8 守卫落地（`tests/themeTokens.test.cjs`，含负向自检） |
+| 2026-12-17 | 新增 §10 外观主题：经典 / 温馨 / 大肥鱼蓝 三套色板（只换背景 / 表面 / 文字 token）+ `tests/theme.test.cjs` 守卫；手机端 `:root` ↔ 经典 `T` 对齐守卫加入 `tests/mobilePage.test.cjs` |
+
+---
+
+## 10. 外观主题（2026-12-17 新增）
+
+三套色板都在 `src/theme.ts`：`T`（运行时当前色板，默认=经典）/ `THEME_OVERRIDES`（两套新主题的覆盖）/ `applyTheme(id)`。
+
+| 主题 id | 名字 | 背景 / 表面 | 说明 |
+|---|---|---|---|
+| `classic` | 经典 · 冷灰 | 本文件 §3 原样（`win #16181d` 等） | **默认**，没动 |
+| `warm` | 温馨 · 暖棕 | 暖棕底（`win #1a1512` / `panel #251d17` / `line #42352a` …） | 暖色文字 `text1 #f2e9dd` |
+| `blue` | 大肥鱼蓝 · 深海 | 深海蓝底（`win #0f1a2b` / `panel #182a40` / `line #2f5072` …） | 冷白文字 `text1 #e6f0fc` |
+
+**只换「背景 / 表面 / 文字」那 14 个 token**（win / inset / fill / panel / raise / panel2 / lineSoft / panel3 / line /
+lineStrong / text1-3 / aiBubble）。accent（品牌橙）/ 语义色 / 遮罩 / 阴影 沿用经典值 —— 组件里还有按经典橙写的
+`rgba(255,122,24,…)` 暖色配方，换 accent 会半橙半蓝（要换得先全部改走 token）。
+
+`tests/theme.test.cjs` 守着三件事：① 覆盖的 key 必须存在且落在那 14 个里；② `applyTheme` 能切、回经典能复原、
+accent 不变；③ 两套新主题的 text1/2/3 对 win 的对比度不低于经典（text1 ≈ 15、text2 8~9、text3 4.4~5.5）。
+
+**手机端**：`src-tauri/mobile-ui/app.css` 的 `:root` 仍是**经典** T 的副本（12 个变量），
+`tests/mobilePage.test.cjs` 有守卫（`--win` … `--on-accent` ↔ `T.*` 同名同值）；两套新主题暂不下发到手机。
+
+**切换**：设置弹窗 →「🎨 外观主题」三颗按钮 → `saveTheme()` 写 localStorage `ai.theme` → `applyTheme()` →
+`window.location.reload()`。启动时 `main.tsx` 先 `applyTheme(loadStoredTheme())` 再渲染。
+`global.css` 里 html/body 的底色字面量会被 `applyTheme()` 设的 inline style 盖住。
+（为什么 reload：`SECTION_COLORS` 这类常量在模块加载期就把 T 的值算进去了，reload 最稳。）
