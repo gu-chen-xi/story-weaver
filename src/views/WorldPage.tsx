@@ -247,7 +247,7 @@ export function WorldPage(props: WorldPageProps) {
                           <g key={l.id} onClick={() => setWorldSelId(l.id)} style={{ cursor: "pointer" }}>
                             {cur && <circle cx={x} cy={y} r="15" fill="none" stroke={T.accent} strokeWidth="2" opacity=".85" />}
                             <circle cx={x} cy={y} r={on ? 9 : 7} fill={on ? T.accent : T.info} stroke={T.inset} strokeWidth="2" />
-                            <text x={x} y={y - 14} textAnchor="middle" fontSize="11" fill={on ? T.accent : "#c8ccd6"} fontWeight={600} paintOrder="stroke" stroke={T.inset} strokeWidth={3}>{l.key}</text>
+                            <text x={x} y={y - 14} textAnchor="middle" fontSize="11" fill={on ? T.accent : T.text3} fontWeight={600} paintOrder="stroke" stroke={T.inset} strokeWidth={3}>{l.key}</text>
                           </g>
                         );
                       })}
@@ -378,7 +378,7 @@ export function WorldPage(props: WorldPageProps) {
                   </div>
                   {orphanRels.length > 0 && (
                     <div style={{ borderTop: `1px solid ${T.lineSoft}`, padding: "10px 12px", background: "rgba(240,85,77,.045)" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: "#ff9d97", marginBottom: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: T.danger, marginBottom: 8 }}>
                         <span>⚠ 无效势力关系 {orphanRels.length} 条（关联的势力已被删除，矩阵里显示不出来）</span>
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -601,7 +601,7 @@ export function WorldPage(props: WorldPageProps) {
                 )}
                 {worldLoading ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    {[0, 1].map((i) => <div key={i} style={{ border: `1px solid ${T.line}`, borderRadius: 12, background: T.panel, padding: 14 }}><div style={{ height: 12, width: "38%", background: T.panel3, borderRadius: 4, marginBottom: 10 }} /><div style={{ height: 60, background: "#1e222a", borderRadius: 8 }} /></div>)}
+                    {[0, 1].map((i) => <div key={i} style={{ border: `1px solid ${T.line}`, borderRadius: 12, background: T.panel, padding: 14 }}><div style={{ height: 12, width: "38%", background: T.panel3, borderRadius: 4, marginBottom: 10 }} /><div style={{ height: 60, background: T.panel3, borderRadius: 8 }} /></div>)}
                   </div>
                 ) : conflictsVisible.length === 0 ? (
                   <div style={emptyS}>✅ 当前没有检测到坐标冲突{ignoredConflicts.length > 0 ? "（已忽略的见上方）" : "。点上方按钮重新检测"}。</div>

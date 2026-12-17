@@ -88,7 +88,7 @@ export function PromptPoolCompare(props: { storyId?: number | null; aiRole?: str
   const tailSaved = data ? data.tail_global.chars - data.tail_role.chars : 0;
 
   const cell = (title: string, seg: Seg | null, tint: string) => (
-    <div style={{ minWidth: 0, border: `1px solid ${T.line}`, borderRadius: 8, background: "#14171d", marginBottom: 10 }}>
+    <div style={{ minWidth: 0, border: `1px solid ${T.line}`, borderRadius: 8, background: T.inset, marginBottom: 10 }}>
       <div style={{ padding: "6px 10px", borderBottom: `1px solid ${T.line}`, fontSize: 11.5, color: tint, fontWeight: 650 }}>
         {title}
         <span style={{ marginLeft: 8, color: T.text3, fontWeight: 400, fontSize: 10.5 }}>
@@ -120,16 +120,16 @@ export function PromptPoolCompare(props: { storyId?: number | null; aiRole?: str
       <button
         onClick={onOpen}
         title="展开通用段"
-        style={{ display: "block", width: "100%", textAlign: "left", cursor: "pointer", border: `1px solid ${T.line}`, borderRadius: 8, background: "#12151a", padding: "8px 10px", marginBottom: 12, color: T.text3, fontSize: 11.5, fontFamily: "inherit" }}
+        style={{ display: "block", width: "100%", textAlign: "left", cursor: "pointer", border: `1px solid ${T.line}`, borderRadius: 8, background: T.panel2, padding: "8px 10px", marginBottom: 12, color: T.text3, fontSize: 11.5, fontFamily: "inherit" }}
       >
         ▸ 通用段（{d.common.length} 段，两个视角完全一样）：{d.common.map((s) => s.title).join(" · ")}
       </button>
     ) : (
-      <div style={{ border: `1px solid ${T.line}`, borderRadius: 8, background: "#12151a", padding: 10, marginBottom: 12 }}>
+      <div style={{ border: `1px solid ${T.line}`, borderRadius: 8, background: T.panel2, padding: 10, marginBottom: 12 }}>
         <div style={{ fontSize: 12, fontWeight: 650, color: T.text2, marginBottom: 8 }}>通用段（两个视角完全一样）</div>
         {d.common.map((s) => (
           <div key={s.title} style={{ borderTop: `1px solid ${T.lineSoft}`, paddingTop: 6, marginTop: 6 }}>
-            <div style={{ fontSize: 11.5, color: "#9fb4d8", fontWeight: 650 }}>{s.title}</div>
+            <div style={{ fontSize: 11.5, color: T.infoSoft, fontWeight: 650 }}>{s.title}</div>
             <pre style={preStyle}>{s.body}</pre>
           </div>
         ))}
@@ -171,18 +171,18 @@ export function PromptPoolCompare(props: { storyId?: number | null; aiRole?: str
       {err ? <div style={{ color: T.danger, fontSize: 12, marginBottom: 8 }}>❌ {err}</div> : null}
 
       {data && !data.ai_role ? (
-        <div style={{ border: `1px solid ${T.line}`, background: "rgba(255,179,122,.08)", borderRadius: 8, padding: "8px 10px", marginBottom: 10, fontSize: 11.5, color: "#ffb37a", lineHeight: 1.7 }}>
+        <div style={{ border: `1px solid ${T.line}`, background: "rgba(255,179,122,.08)", borderRadius: 8, padding: "8px 10px", marginBottom: 10, fontSize: 11.5, color: T.warn, lineHeight: 1.7 }}>
           ⚠ 这个故事没记录扮演者（后端读到 ai_role=「{data.ai_role || "空"}」/ my_role=「{data.my_role || "空"}」），
           所以两块都一样。先在「对话」模式下发一轮，或在输入台选好「我扮演 / AI 扮演」再点「重新拼装」。
         </div>
       ) : null}
 
       {drift && !drift.ok ? (
-        <div style={{ border: `1px solid ${T.line}`, background: T.dangerSoft, borderRadius: 8, padding: "8px 10px", marginBottom: 10, fontSize: 11.5, color: "#ff9d96", lineHeight: 1.7 }}>
+        <div style={{ border: `1px solid ${T.line}`, background: T.dangerSoft, borderRadius: 8, padding: "8px 10px", marginBottom: 10, fontSize: 11.5, color: T.danger, lineHeight: 1.7 }}>
           ⚠ 预览尾部有 {drift.missing.length} 行在最近一次请求 #{data?.last_request?.id} 的尾部里找不到
           （最接近的一栏：{drift.side === "role" ? "角色视角" : "全局视角"}，{drift.checked} 行里缺 {drift.missing.length} 行）。
           说明「预览的选择逻辑」可能已经和真实装配漂移了 —— 改过「tail_view.rs」就该重跑一遍核对。
-          <div style={{ marginTop: 6, fontFamily: "monospace", fontSize: 10.5, color: "#ffc9c3", whiteSpace: "pre-wrap" }}>
+          <div style={{ marginTop: 6, fontFamily: "monospace", fontSize: 10.5, color: T.dangerText, whiteSpace: "pre-wrap" }}>
             {drift.missing.slice(0, 3).join("\n")}
             {drift.missing.length > 3 ? `\n…另有 ${drift.missing.length - 3} 行` : ""}
           </div>
@@ -199,10 +199,10 @@ export function PromptPoolCompare(props: { storyId?: number | null; aiRole?: str
 
       {/* 数据在"请求之后"变过（动作/情绪/数值/强度）：不是逻辑漂移，给黄条而不是红条 */}
       {drift && drift.ok && drift.stale.length > 0 ? (
-        <div style={{ border: `1px solid rgba(245,181,68,.35)`, background: "rgba(245,181,68,.08)", borderRadius: 8, padding: "8px 10px", marginBottom: 10, fontSize: 11.5, color: "#f0c274", lineHeight: 1.7 }}>
+        <div style={{ border: `1px solid rgba(245,181,68,.35)`, background: "rgba(245,181,68,.08)", borderRadius: 8, padding: "8px 10px", marginBottom: 10, fontSize: 11.5, color: T.warn, lineHeight: 1.7 }}>
           逐行核对通过（没有逻辑漂移，对照栏：{drift.side === "role" ? "角色视角" : "全局视角"}）。但有 {drift.stale.length} 行与最近一次请求 #{data?.last_request?.id} 不同 ——
           多半是请求之后数据变过（动作 / 情绪 / 数值 / 强度），不算预览出错。
-          <div style={{ marginTop: 6, fontFamily: "monospace", fontSize: 10.5, color: "#f5d9a8", whiteSpace: "pre-wrap" }}>
+          <div style={{ marginTop: 6, fontFamily: "monospace", fontSize: 10.5, color: T.warn, whiteSpace: "pre-wrap" }}>
             {drift.stale.slice(0, 2).join("\n")}
           </div>
         </div>
@@ -239,7 +239,7 @@ export function PromptPoolCompare(props: { storyId?: number | null; aiRole?: str
         return (
           <>
             {mine ? (
-              <div style={{ border: `1px solid ${T.line}`, borderRadius: 8, background: "#14171d", marginBottom: 10 }}>
+              <div style={{ border: `1px solid ${T.line}`, borderRadius: 8, background: T.inset, marginBottom: 10 }}>
                 <div style={{ padding: "6px 10px", borderBottom: `1px solid ${T.line}`, fontSize: 11.5, fontWeight: 650, color: T.gold }}>
                   {mine.label}
                   <span style={{ marginLeft: 8, color: T.text3, fontWeight: 400, fontSize: 10.5 }}>{mine.count} 张</span>
@@ -261,7 +261,7 @@ export function PromptPoolCompare(props: { storyId?: number | null; aiRole?: str
                             <div style={{ fontSize: 11, color: T.text3, marginBottom: 4 }}>
                               {c.day} · {c.label}
                             </div>
-                            <pre style={{ ...preStyle, maxHeight: 200, background: "#10131a", borderRadius: 6 }}>{c.body}</pre>
+                            <pre style={{ ...preStyle, maxHeight: 200, background: T.inset, borderRadius: 6 }}>{c.body}</pre>
                           </div>
                         ))
                       : null}
@@ -292,13 +292,13 @@ export function PromptPoolCompare(props: { storyId?: number | null; aiRole?: str
       {/* 2026-11-20：两边一样的尾部块以前被 `compareSegments` 归进 common，直接不渲染 ——
           结果"关系强度""示例对话"在界面上凭空消失（用户实测以为没拼）。这里单列出来。 */}
       {tailDiff.common.length > 0 ? (
-        <div style={{ border: `1px solid ${T.line}`, borderRadius: 8, background: "#12151a", padding: 10, marginBottom: 10 }}>
+        <div style={{ border: `1px solid ${T.line}`, borderRadius: 8, background: T.panel2, padding: 10, marginBottom: 10 }}>
           <div style={{ fontSize: 11.5, color: T.text3, marginBottom: 6 }}>
             两边一样的尾部块（所以不并排）：{tailDiff.common.map((s) => s.title).join(" · ")}
           </div>
           {tailDiff.common.map((s) => (
             <div key={s.title} style={{ borderTop: `1px solid ${T.lineSoft}`, paddingTop: 6, marginTop: 6 }}>
-              <div style={{ fontSize: 11.5, color: "#9fb4d8", fontWeight: 650 }}>{s.title}</div>
+              <div style={{ fontSize: 11.5, color: T.infoSoft, fontWeight: 650 }}>{s.title}</div>
               <pre style={preStyle}>{s.body}</pre>
             </div>
           ))}

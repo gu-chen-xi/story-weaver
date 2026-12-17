@@ -130,7 +130,7 @@ export function StoriesPage(props: StoriesPageProps) {
                               padding: "3px 9px",
                               borderRadius: 7,
                               border: `1px solid ${s.prologue ? T.lineSoft : T.line}`,
-                              background: "#14171d",
+                              background: T.inset,
                               color: s.prologue ? T.text2 : T.text3,
                               overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                             }}

@@ -499,7 +499,7 @@ export function StoryInput(props: StoryInputProps) {
                       <button onClick={() => setMemoryCtx(!memoryCtx)} role="switch" aria-checked={memoryCtx}
                         title="把关键记忆拼进本次请求"
                         style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "inline-flex" }}>
-                        <span style={{ width: 34, height: 19, borderRadius: 10, background: memoryCtx ? "rgba(55,201,120,.65)" : T.line, position: "relative", display: "inline-block", transition: "background .2s" }}>
+                        <span style={{ width: 34, height: 19, borderRadius: 10, background: memoryCtx ? T.ok : T.line, position: "relative", display: "inline-block", transition: "background .2s" }}>
                           <span style={{ position: "absolute", top: 2, left: memoryCtx ? 17 : 2, width: 15, height: 15, borderRadius: "50%", background: memoryCtx ? T.panel : T.panel2, transition: "left .2s" }} />
                         </span>
                       </button>
@@ -549,7 +549,7 @@ export function StoryInput(props: StoryInputProps) {
                           }}
                           title={gate.blocked ? gate.reason : "导演指令：强制剧情这样走（一次性，附加到本次发送）"}
                           style={{ ...rowBtn, cursor: gate.blocked ? "not-allowed" : "pointer",
-                            borderColor: !gate.blocked && (directors.length > 0 || showDirectorInput) ? "rgba(255,122,24,.42)" : T.line,
+                            borderColor: !gate.blocked && (directors.length > 0 || showDirectorInput) ? T.accent : T.line,
                             color: gate.blocked ? T.text3 : directors.length > 0 || showDirectorInput ? T.accent : T.text2,
                             background: !gate.blocked && directors.length > 0 ? T.accentSoft : "transparent",
                             opacity: gate.blocked ? 0.7 : 1 }}>
@@ -690,8 +690,8 @@ export function StoryInput(props: StoryInputProps) {
                 <button ref={plusRef} data-tools-toggle onClick={() => setToolsOpen((v) => !v)}
                   title={toolsOpen ? "收起工具栏" : "展开工具栏（敏感词过滤 / 剧情约束 / 时段 / 导演指令 / 账本 / 长度 / 记忆 / 回顾）"}
                   style={{ width: 30, height: 30, flexShrink: 0, borderRadius: "50%", cursor: "pointer",
-                    border: `1px solid ${toolsOpen ? T.accent : "rgba(200,168,106,.75)"}`,
-                    background: toolsOpen ? T.accentSoft : "#131a2a",
+                    border: `1px solid ${toolsOpen ? T.accent : T.accent}`,
+                    background: toolsOpen ? T.accentSoft : T.panel2,
                     color: toolsOpen ? T.accent : T.gold, fontSize: 16, lineHeight: 1, fontFamily: "inherit",
                     display: "inline-flex", alignItems: "center", justifyContent: "center",
                     transform: toolsOpen ? "rotate(45deg)" : "none", transition: "transform .18s" }}>

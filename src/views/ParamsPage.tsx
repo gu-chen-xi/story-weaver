@@ -80,7 +80,7 @@ export function ParamsPage(props: ParamsPageProps) {
           ...sysSections.map((s) => ({ name: s.name, note: s.text.slice(0, 24).replace(/\n/g, " "), tokens: estimateTokens(s.text), color: sectionColor(s.name), cut: "不可裁剪", cutColor: T.ok })),
           ...(tailSection ? [{ name: tailSection.name, note: tailSection.text.slice(0, 24).replace(/\n/g, " "), tokens: estimateTokens(tailSection.text), color: T.accentHi, cut: "不可裁剪", cutColor: T.ok }] : []),
           { name: "历史上下文", note: priorHistory.length ? `${priorHistory.length} 条（不含本次输入）` : "本次未携带历史", tokens: histTokens, color: T.accent, cut: priorHistory.length ? "第 1 顺位裁剪" : "—", cutColor: priorHistory.length ? T.danger : T.text3 },
-          { name: "本次输入", note: lastUser ? lastUser.content.slice(0, 24).replace(/\n/g, " ") : "当前用户输入", tokens: userTokens, color: "#ffd7ad", cut: "不可裁剪", cutColor: T.ok },
+          { name: "本次输入", note: lastUser ? lastUser.content.slice(0, 24).replace(/\n/g, " ") : "当前用户输入", tokens: userTokens, color: T.accent, cut: "不可裁剪", cutColor: T.ok },
         ];
         const windowFor = (n: number) => `${Math.min(100, (n / inputBudget) * 100)}%`;
         return (
@@ -112,7 +112,7 @@ export function ParamsPage(props: ParamsPageProps) {
               ))}
             </div>
             {currentStory && isStaleRecord && dbg && (
-              <div style={{ border: `1px solid ${T.accent}55`, background: "rgba(255,122,24,.08)", borderRadius: 10, padding: "8px 12px", marginBottom: 12, fontSize: 11.5, color: "#ffb877", lineHeight: 1.7 }}>
+              <div style={{ border: `1px solid ${T.accent}55`, background: T.accentSoft, borderRadius: 10, padding: "8px 12px", marginBottom: 12, fontSize: 11.5, color: T.accent, lineHeight: 1.7 }}>
                 ⚠ <b>这是历史记录</b>（#{dbg.id} · {nodeLabel(dbg.node_id)} · {dbg.created_at}），不是最新一条。
                 你之后改过的设定（物品 / 术语 / 世界书 / 角色字段）<b>不会</b>出现在这条里 ——
                 想看最新的，请发一条消息，或在上面的下拉里选 <b>#{newestDbgId}</b>。
@@ -351,9 +351,9 @@ export function ParamsPage(props: ParamsPageProps) {
                     <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", background: T.panel2, borderTop: `1px solid ${T.lineSoft}`, fontSize: 10.5, color: T.text2 }}>
                       <i style={{ width: 8, height: 8, borderRadius: 2, background: T.accent }} />历史上下文 <span style={{ color: T.text3 }}>{priorHistory.length} 条 · {fmt(histTokens)} token</span>
                     </div>
-                    <div style={{ padding: "10px 16px", fontSize: 11, lineHeight: 1.8, maxHeight: 220, overflowY: "auto", borderLeft: `2px solid ${T.accent}`, color: "#c8ccd6", whiteSpace: "pre-wrap" }}>
+                    <div style={{ padding: "10px 16px", fontSize: 11, lineHeight: 1.8, maxHeight: 220, overflowY: "auto", borderLeft: `2px solid ${T.accent}`, color: T.text2, whiteSpace: "pre-wrap" }}>
                       {priorHistory.length === 0 ? "（本次未携带历史）" : priorHistory.map((m, i) => (
-                        <div key={i} style={{ marginBottom: 6 }}><span style={{ color: m.role === "user" ? "#ffd7ad" : T.infoSoft }}>[{m.role === "user" ? "用户" : "AI"}]</span> {m.content.length > 600 ? m.content.slice(0, 600) + "…" : m.content}</div>
+                        <div key={i} style={{ marginBottom: 6 }}><span style={{ color: m.role === "user" ? T.accent : T.infoSoft }}>[{m.role === "user" ? "用户" : "AI"}]</span> {m.content.length > 600 ? m.content.slice(0, 600) + "…" : m.content}</div>
                       ))}
                     </div>
                   </div>
@@ -362,14 +362,14 @@ export function ParamsPage(props: ParamsPageProps) {
                       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", background: T.panel2, borderTop: `1px solid ${T.lineSoft}`, fontSize: 10.5, color: T.text2 }}>
                         <i style={{ width: 8, height: 8, borderRadius: 2, background: T.accentHi }} />上下文更新（尾部） <span style={{ color: T.text3 }}>{fmt(estimateTokens(tailSection.text))} token · 每轮单独拼装，不落库</span>
                       </div>
-                      <div style={{ padding: "10px 16px", fontFamily: "monospace", fontSize: 11, lineHeight: 1.9, whiteSpace: "pre-wrap", color: "#ffc078", borderLeft: "2px solid #ff9a45", maxHeight: 240, overflowY: "auto" }}>{tailSection.text}</div>
+                      <div style={{ padding: "10px 16px", fontFamily: "monospace", fontSize: 11, lineHeight: 1.9, whiteSpace: "pre-wrap", color: T.accent, borderLeft: `2px solid ${T.accentHi}`, maxHeight: 240, overflowY: "auto" }}>{tailSection.text}</div>
                     </div>
                   )}
                   <div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 14px", background: T.panel2, borderTop: `1px solid ${T.lineSoft}`, fontSize: 10.5, color: T.text2 }}>
-                      <i style={{ width: 8, height: 8, borderRadius: 2, background: "#ffd7ad" }} />本次输入 <span style={{ color: T.text3 }}>{fmt(userTokens)} token</span>
+                      <i style={{ width: 8, height: 8, borderRadius: 2, background: T.accent }} />本次输入 <span style={{ color: T.text3 }}>{fmt(userTokens)} token</span>
                     </div>
-                    <div style={{ padding: "10px 16px", fontFamily: "monospace", fontSize: 11, lineHeight: 1.9, whiteSpace: "pre-wrap", color: "#ffd7ad", borderLeft: "2px solid #ffd7ad" }}>{lastUser?.content || dbg.user_text}</div>
+                    <div style={{ padding: "10px 16px", fontFamily: "monospace", fontSize: 11, lineHeight: 1.9, whiteSpace: "pre-wrap", color: T.accent, borderLeft: "2px solid #ffd7ad" }}>{lastUser?.content || dbg.user_text}</div>
                   </div>
                   <div style={{ display: "flex", gap: 14, flexWrap: "wrap", padding: "10px 14px", borderTop: `1px solid ${T.line}`, background: T.panel2, fontSize: 10.5, color: T.text3 }}>
                     <span>输入 {fmt(usedTokens)}</span>
@@ -395,7 +395,7 @@ export function ParamsPage(props: ParamsPageProps) {
                     <b>本次请求 JSON</b><span style={{ color: T.text3, fontSize: 10.5 }}>system_prompt / tail_block / messages / 元信息</span>
                     <button onClick={() => { navigator.clipboard.writeText(jsonText).then(() => setMsg("📋 已复制 JSON")).catch((e) => reportError("复制请求 JSON", e)); }} style={{ marginLeft: "auto", height: 28, padding: "0 12px", borderRadius: 7, border: `1px solid ${T.line}`, background: T.panel, color: T.text2, cursor: "pointer", fontSize: 11.5 }}>复制</button>
                   </div>
-                  <pre style={{ margin: 0, padding: 14, maxHeight: 460, overflow: "auto", fontFamily: "monospace", fontSize: 11, lineHeight: 1.7, color: "#c8ccd6", whiteSpace: "pre-wrap" }}>{jsonText}</pre>
+                  <pre style={{ margin: 0, padding: 14, maxHeight: 460, overflow: "auto", fontFamily: "monospace", fontSize: 11, lineHeight: 1.7, color: T.text2, whiteSpace: "pre-wrap" }}>{jsonText}</pre>
                 </div>
               );
             })())}

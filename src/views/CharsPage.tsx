@@ -279,7 +279,7 @@ export function CharsPage(props: CharsPageProps) {
                         <div style={{ padding: 12 }}>
                           <div style={{ height: 12, width: "42%", background: T.panel3, borderRadius: 4, marginBottom: 10 }} />
                           <div style={{ height: 9, width: "78%", background: T.panel2, borderRadius: 4, marginBottom: 8 }} />
-                          {[0, 1, 2, 3].map((j) => <div key={j} style={{ height: 6, background: "#1e222a", borderRadius: 3, marginBottom: 6 }} />)}
+                          {[0, 1, 2, 3].map((j) => <div key={j} style={{ height: 6, background: T.panel3, borderRadius: 3, marginBottom: 6 }} />)}
                         </div>
                       </div>
                     ))}

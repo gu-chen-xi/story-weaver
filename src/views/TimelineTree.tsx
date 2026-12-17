@@ -244,13 +244,13 @@ function TreeBody(props: Props) {
         <span>共 {nodes.length} 个节点 · {branches.length} 条分支</span>
         {repairedCount > 0 && (
           <span
-            style={{ color: "#F59E0B" }}
+            style={{ color: T.warn }}
             title="这些节点的 parent_id 没有连到根（历史数据或建分支的边角情况）。主线断链已接回主线末尾；分支断链已挂回它的分叉点。节点一个没丢。"
           >
             ⚠ {repairedCount} 段父链断开，已接回（节点未丢）
           </span>
         )}
-        <span style={{ color: "#6B7280" }}>● 主线</span>
+        <span style={{ color: T.text3 }}>● 主线</span>
         {branches.map((b) => (
           <span key={b.id} style={{ color: b.color }} title={b.note ? `备注：${b.note}` : undefined}>
             ● {b.name}{b.note ? " ✎" : ""}
@@ -341,7 +341,7 @@ function TreeBody(props: Props) {
                     key={e.fromKey + "->" + e.toKey}
                     d={`M ${e.x1} ${e.y1} C ${e.x1} ${midY}, ${e.x2} ${midY}, ${e.x2} ${e.y2}`}
                     fill="none"
-                    stroke={child?.color ?? "#4b5563"}
+                    stroke={child?.color ?? T.text3}
                     strokeWidth={1.6}
                     opacity={0.85}
                   />
@@ -375,7 +375,7 @@ const DAY_PILL_H = 22;
 const activeBtn: React.CSSProperties = {
   borderColor: PALETTE.accent,
   color: PALETTE.accent,
-  background: "rgba(255,122,24,.10)",
+  background: T.accentSoft,
 };
 
 const DayPill = memo(function DayPill(p: {
@@ -451,7 +451,7 @@ class TreeErrorBoundary extends Component<{ children: ReactNode }, { err: Error 
     if (this.state.err) {
       return (
         <div style={{ border: `1px solid ${T.line}`, borderRadius: 10, padding: 14, background: T.panel2 }}>
-          <div style={{ fontSize: 12.5, color: "#EA6668", marginBottom: 6 }}>时间线渲染失败</div>
+          <div style={{ fontSize: 12.5, color: T.danger, marginBottom: 6 }}>时间线渲染失败</div>
           <div style={{ fontSize: 11, color: T.text3, marginBottom: 8, wordBreak: "break-word" }}>
             {String(this.state.err?.message ?? this.state.err)}
           </div>
