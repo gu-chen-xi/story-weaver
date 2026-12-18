@@ -474,7 +474,11 @@ async fn story_nodes(headers: HeaderMap, Path(id): Path<String>) -> Response {
         return unauthorized();
     }
     match crate::timeline::list_timeline_nodes(&id).await {
-        Ok(nodes) => Json(json!({ "ok": true, "nodes": nodes })).into_response(),
+        Ok(nodes) => {
+            // 2026-12-18：顺带把分支表带回去 → 手机天列表按分支分组（以前只打「分支」标）
+            let branches = crate::branch::list_branches(&id).await.unwrap_or_default();
+            Json(json!({ "ok": true, "nodes": nodes, "branches": branches })).into_response()
+        }
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "ok": false, "error": format!("读取节点失败：{e}") })),

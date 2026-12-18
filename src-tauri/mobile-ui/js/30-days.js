@@ -1,7 +1,8 @@
 /* 屏 3：某个故事的天列表 —— **这屏没有输入条**。
  *
- * 节点是全树的（含分支）：主线节点标天数，分支节点额外标一个「分支」。
- * 点某一天进剧情屏；那一天发消息时，电脑会自动切到这一天（设计 §8.2）。
+ * 节点是全树的（含分支）：**按分支分组**（2026-12-18 改；以前只给分支节点打一个「分支」标，没分组）。
+ * 顺序：主线一组，然后每条分支一组（分支名 + 分支色点 + 天数）。点某一天进剧情屏；
+ * 那一天发消息时，电脑会自动切到这一天（设计 §8.2）。
  */
 
 async function goDays(storyId, storyTitle) {
@@ -25,30 +26,59 @@ async function goDays(storyId, storyTitle) {
     }
     list.className = '';
     list.textContent = '';
+
+    // 分组：主线（branch_id 为空）+ 每条分支
+    const groups = [{ id: null, name: '主线', color: '', nodes: [] }];
+    for (const b of d.branches || []) {
+      groups.push({ id: b.id, name: b.name || '分支', color: b.color || '', nodes: [] });
+    }
+    const byId = new Map(groups.map((g) => [g.id, g]));
     for (const n of nodes) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'card';
-
-      const t = document.createElement('div');
-      t.className = 't';
-      t.textContent = n.date_label + (n.is_flashback ? ' · 回忆' : '');
-      if (n.branch_id) {
-        const tag = document.createElement('span');
-        tag.className = 'tag';
-        tag.textContent = '分支';
-        t.appendChild(tag);
+      let g = byId.get(n.branch_id || null);
+      if (!g) {
+        // 兜底：节点挂着的分支不在 branches 里（分支被删了？）→ 单独一组，不丢节点
+        g = { id: n.branch_id, name: '分支', color: '', nodes: [] };
+        groups.push(g);
+        byId.set(g.id, g);
       }
-      b.appendChild(t);
+      g.nodes.push(n);
+    }
 
-      if (n.day_summary) {
-        const m = document.createElement('div');
-        m.className = 'm';
-        m.textContent = n.day_summary;
-        b.appendChild(m);
+    for (const g of groups) {
+      if (!g.nodes.length) continue;
+      const head = document.createElement('div');
+      head.className = 'bgrp';
+      const dot = document.createElement('span');
+      dot.className = 'bgrpdot';
+      if (g.color) dot.style.background = g.color;
+      const nm = document.createElement('span');
+      nm.className = 'bgrpname';
+      nm.textContent = g.name;
+      const cnt = document.createElement('span');
+      cnt.className = 'bgrpcnt';
+      cnt.textContent = g.nodes.length + ' 天';
+      head.append(dot, nm, cnt);
+      list.appendChild(head);
+
+      for (const n of g.nodes) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'card';
+
+        const t = document.createElement('div');
+        t.className = 't';
+        t.textContent = n.date_label + (n.is_flashback ? ' · 回忆' : '');
+        b.appendChild(t);
+
+        if (n.day_summary) {
+          const m = document.createElement('div');
+          m.className = 'm';
+          m.textContent = n.day_summary;
+          b.appendChild(m);
+        }
+        b.addEventListener('click', () => void goChat(storyId, storyTitle, n.id, n.date_label));
+        list.appendChild(b);
       }
-      b.addEventListener('click', () => void goChat(storyId, storyTitle, n.id, n.date_label));
-      list.appendChild(b);
     }
   } catch (e) {
     setDot('off');

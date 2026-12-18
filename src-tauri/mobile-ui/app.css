@@ -184,3 +184,10 @@ body {
   background: rgba(240, 85, 77, .16); color: #ff8c85;
   border: 1px solid rgba(240, 85, 77, .4);
 }
+
+/* 2026-12-18 天列表：按分支分组（主线 / 每条分支一组） */
+.bgrp { display: flex; align-items: center; gap: 6px; margin: 18px 2px 8px; font-size: 11.5px; color: var(--text2); }
+.bgrp:first-child { margin-top: 2px; }
+.bgrpdot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); flex: none; }
+.bgrpname { font-weight: 600; }
+.bgrpcnt { margin-left: auto; color: var(--text3); font-size: 10.5px; }
