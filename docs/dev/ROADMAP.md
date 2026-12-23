@@ -1,6 +1,6 @@
 # ROADMAP · 织梦机 / Story-Weaver
 
-> 产品版本 **V3.19.0**（2026-12-16，**已发布**：MSI 10,788,864 / 便携 zip 9,413,991，[Release v3.19.0](https://github.com/gu-chen-xi/story-weaver/releases/tag/v3.19.0)）｜ 本文件最后同步 **2026-12-16**。3.19.0 = 手机端（局域网）：手机浏览器看故事 / 按天翻剧情 / 发消息 / 停止；两端共用消息泡规则；一批实机修复（详见 §一 第 57 条 / §2.3）。3.18.0 = 设定变更判定接模型复核（冲突 / 拒绝 / 承诺三类）+ 修云端空回、测试连接误报、无超时挂死 + 首字更快（流式按需扣留）+ 关系档位只给当前档（提示词 −7.4%）+ 配色 token 化 + App 组合层重构（822 → 495）
+> 产品版本 **V3.19.0**（2026-12-16，**已发布**：MSI 10,788,864 / 便携 zip 9,413,991，[Release v3.19.0](https://github.com/gu-chen-xi/story-weaver/releases/tag/v3.19.0)）｜ 本文件最后同步 **2026-12-23**（v3.19.0 之后未发版：外观主题 5 套 + 硬编码色收口 + 手机端补丁，见 12-17 / 12-18 条目）。3.19.0 = 手机端（局域网）：手机浏览器看故事 / 按天翻剧情 / 发消息 / 停止；两端共用消息泡规则；一批实机修复（详见 §一 第 57 条 / §2.3）。3.18.0 = 设定变更判定接模型复核（冲突 / 拒绝 / 承诺三类）+ 修云端空回、测试连接误报、无超时挂死 + 首字更快（流式按需扣留）+ 关系档位只给当前档（提示词 −7.4%）+ 配色 token 化 + App 组合层重构（822 → 495）
 >
 > **这份文件只回答两个问题**：现在有什么、还差什么。
 > 每个"有什么"都标了代码锚点，每个"差什么"都写了为什么没做。
@@ -1820,16 +1820,26 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
 - 实机修了一批：iOS 点输入框放大（E-UI-43）、引号台词说话人显示 AI（E-UI-44）、取消生成回滚用户消息（E-UI-45）、桌面 ➤ 发送按钮（E-UI-46）、切后台不刷新 / 断网无提示（E-UI-47）、别天生成串屏（E-UI-48）、换网后还点旧地址（E-UI-50）、Vite watcher EBUSY（E-BUILD-12）。
 - 验证：`cargo test --lib` 660 · `npm test` 324 + 10 · `tsc` 0 · `cargo fmt --check` 0 · `doclinks` 0 断链。遗留见 §2.3。
 
-### 2026-12-17 外观主题：4 套新配色（暖驼纸 / 雾蓝纸 / 炭褐夜 / 墨青夜）+ 经典 · 未发版
+### 2026-12-17 外观主题：5 套配色（经典 + 暖驼纸 / 雾蓝纸 / 炭褐夜 / 墨青夜）· 未发版
 
-- `src/theme.ts` 新增 `THEME_OVERRIDES` / `applyTheme` / `THEMES` / `loadStoredTheme` / `saveTheme`：三套色板，
-  **只换背景 / 表面 / 文字那 14 个 token**（win…lineStrong、text1-3、aiBubble）；accent（品牌橙）等保持经典值。
-- **温馨 · 暖棕**（win `#1a1512`）/ **大肥鱼蓝 · 深海**（win `#0f1a2b`）—— 文字对比度均不低于经典。
-- 设置弹窗加「🎨 外观主题」；选择存 localStorage `ai.theme`，`main.tsx` 启动先 applyTheme 再渲染；
-  切换后 `window.location.reload()`（`SECTION_COLORS` 等常量在模块加载期就取了 T 值）。
-- 守卫：`tests/theme.test.cjs`（只许动那 14 个 token / applyTheme 可复原 / 对比度不低于经典）；
-  `tests/mobilePage.test.cjs` 新增 手机 `app.css :root`（12 个变量）↔ 桌面经典 `T` 同名同值的对齐守卫。
-- 文档：`docs/dev/DESIGN.md` 新增 §10。手机端暂不下发新主题（仍是经典冷灰）。
+- `src/theme.ts`：`THEME_OVERRIDES` / `applyTheme` / `THEMES` / `loadStoredTheme` / `saveTheme`；5 套 = 经典（冷灰，默认）+
+  4 套新配色（用户 theme-preview.html 原样搬）：**暖驼纸·浅 / 雾蓝纸·浅 / 炭褐夜·深 / 墨青夜·深**。
+  新增 token：`appBg`（应用根背景，可渐变）、`navBg`（侧栏底）、`inner` / `innerLine`（内心独白）；preview 的 `accent2` 映射为 `accentHi`（主按钮渐变终点）。
+- **一个界面最多一个强调色**：主强调色只有 `accent`（没有 accent2 token）；语义色每套主题各自给了适配值。
+- App 根背景 = `T.appBg`、内层透明；Sidebar = `T.navBg`；StoryPanel 气泡 / 旁白 / 动作 / 独白改走 token（浅色下可读）；用户气泡改 `T.accentSoft`。
+- 硬编码色收口（批次 A/B）：前史框 `#14171d`→`T.inset`；PromptPoolCompare / ParamsPage / StoryInput / TimelineTree / WorldPage / ProposalsPage / CharsPage 等写死色改成 token；
+  `tests/themeTokens.test.cjs` 新增「已 token 化的字面色不许回潮」守卫；theme.ts 注释 / DESIGN.md §10 把「唯一品牌橙」改成「强调色」。
+- 守卫：`tests/theme.test.cjs` 重写（id 齐全、覆盖 key 必须存在、无 accent2、applyTheme 可复原、text1/2/3 对比度达标）。
+- 设置弹窗「🎨 外观主题」→ localStorage `ai.theme` → `applyTheme` → reload；`main.tsx` 启动先 applyTheme。
+
+### 2026-12-18 手机端收尾：删整天广播 / changed 去抖 / 手机跟主题 / 天列表按分支分组 · 未发版
+
+- 删整天：`delete_timeline_node` 成功后 `notify_changed(&storyId, nodeId)`（E-UI-49 续）。
+- 手机 `40-chat.js` 的 `changed` 加 120ms 去抖 → 删一组对话的 N 次广播只 reload 一次。
+- 手机跟主题：`main.tsx` 启动把主题写进 `configs` 的 `ui.theme` → `/m/api/health` 返回 `theme` → 手机 `90-boot.js` 的 `PHONE_THEMES` 换 CSS 变量（12 个）；
+  `app.css` 的 body 背景改 `var(--app-bg, var(--win))`（口子：以后可设 `url()` 当图片背景）。切换主题后手机需刷新页面才跟上。
+- 天列表按分支分组：`/m/api/story/{id}/nodes` 顺带返回 `branches` → `30-days.js` 主线 / 各分支分组（组头：分支色点 + 名字 + 天数）。
+- 验证：`cargo test --lib` 660 · `npm test` 331 + 10 · `tsc` 0 · `cargo fmt --check` 0 · `doclinks` 0 断链。
 
 ---
 

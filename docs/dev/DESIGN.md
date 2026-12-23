@@ -1,6 +1,6 @@
 # DESIGN · 配色与视觉规范
 
-> 受众：改界面的开发者 / AI agent ｜ 状态：**现行**（规范已定稿；②收口未做，凡未落地处标【目标】）｜ 最后同步：**2026-12-17**（§10 外观主题：经典 / 温馨 / 大肥鱼蓝）
+> 受众：改界面的开发者 / AI agent ｜ 状态：**现行**（规范已定稿；②收口未做，凡未落地处标【目标】）｜ 最后同步：**2026-12-23**（§10 外观主题：经典 + 暖驼纸 / 雾蓝纸 / 炭褐夜 / 墨青夜）
 >
 > **这份文件只回答一个问题：这个颜色该叫什么名字。**
 > 界面风格仍是"全部内联样式 + `src/theme.ts` 色板"（[开发规范](开发规范.md) §1），本文件不改变写法，只给颜色定名字、定用途、定禁区。
@@ -336,7 +336,8 @@ WCAG 2.1 AA：正文 ≥ **4.5 : 1**；大字号（≥24px，或 ≥18.66px 粗�
 | 2026-11-28 | 建立本文件（① 定规范）：五套色源清点、色板命名、三条硬规则、对比度实测、迁移对照表。② 收口待做 |
 | 2026-11-28 | 补 §3.4 语义提醒条（绿/红底配方，**视觉冻结**，只收 token 名）；§6 第 11 项定案 —— 扩 `T.purple` / `T.purpleSoft` / `T.teal`，不做四色循环；§7 明确分支与情绪色**不整**（移出 ②） |
 | 2026-11-28 | **② 收口执行完毕**：裸 hex 455 → 154、裸 rgba 155 → 138；`theme.ts` 补齐 33 个 token + `GRAD_ACCENT`；插件契约 `PluginCardTokens` 补 `fill`。§6 更新为带状态的实际结果，新增 §6.1「有意不动的」；§3.2 `#ffd7ad` 定为**保留原值不合并**；§8 守卫落地（`tests/themeTokens.test.cjs`，含负向自检） |
-| 2026-12-17 | 新增 §10 外观主题：经典 / 温馨 / 大肥鱼蓝 三套色板（只换背景 / 表面 / 文字 token）+ `tests/theme.test.cjs` 守卫；手机端 `:root` ↔ 经典 `T` 对齐守卫加入 `tests/mobilePage.test.cjs` |
+| 2026-12-17 | 新增 §10 外观主题：**5 套**（经典 + 用户 theme-preview.html 的 4 套新配色：暖驼纸 / 雾蓝纸 / 炭褐夜 / 墨青夜）；新增 token `appBg` / `navBg` / `inner` / `innerLine`，`accent2` → `accentHi`（只有一个强调色）；硬编码色批次 A/B 收口；`tests/theme.test.cjs` 重写；手机 `:root` ↔ 经典 `T` 对齐守卫加入 `tests/mobilePage.test.cjs` |
+| 2026-12-18 | 手机端：`/m/api/health` 返回 `theme` → 手机 `PHONE_THEMES` 换 CSS 变量（跟桌面主题，刷新页面生效）；`--app-bg` 留作背景图口子；删整天也广播 `changed`；`changed` 120ms 去抖；天列表按分支分组 |
 
 ---
 
@@ -350,7 +351,13 @@ WCAG 2.1 AA：正文 ≥ **4.5 : 1**；大字号（≥24px，或 ≥18.66px 粗�
 `inner` 是内心独白的玫瑰色（不是强调色）。语义色（ok/warn/danger/info/purple/teal）每套主题各自给了适配值。
 
 `tests/theme.test.cjs` 守：id 齐全、覆盖 key 必须存在、无 accent2、applyTheme 可复原、text1/2/3 对 panel 的对比度达标。
-`tests/mobilePage.test.cjs` 守手机 `app.css :root` ↔ 桌面经典 `T` 对齐（手机仍是经典色）。
+`tests/mobilePage.test.cjs` 守手机 `app.css :root` ↔ 桌面经典 `T` 对齐（手机 CSS 的**默认值 = 经典**）。
+
+**手机端也跟主题**（2026-12-18）：`main.tsx` 启动把当前主题写进 `configs` 的 `ui.theme` → `/m/api/health` 返回 `theme` →
+手机 `90-boot.js` 的 `PHONE_THEMES`（paper / haze / coal / night 四套 × 12 个 CSS 变量）覆盖 `:root`。
+手机 **刷新页面**才跟得上（没有实时推送）；不认识 / classic → 用 app.css 的经典值。
+**留的口子**：想一次性换整套手机配色只改 `PHONE_THEMES` 一张表；想加图片背景 → 把 `--app-bg` 设成 `url(...)`
+（`app.css` 的 body 读 `var(--app-bg, var(--win))`）。
 
 **切换**：设置弹窗「🎨 外观主题」→ 存 localStorage `ai.theme` → `applyTheme` → `window.location.reload()`；
 `main.tsx` 启动先 `applyTheme(loadStoredTheme())`。App 根背景 = `T.appBg`、内层透明；Sidebar = `T.navBg`；
