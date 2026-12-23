@@ -8,7 +8,7 @@
 import io, sys, os, re, json, subprocess
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
-BASE = r'D:\project\ai生成'
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(BASE, 'src')
 APP = os.path.join(SRC, 'App.tsx')
 

@@ -1,6 +1,6 @@
 import io, sys, os, re, json
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
-base = r'D:\project\ai生成'
+base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = os.path.join(base, 'src')
 app_path = os.path.join(src, 'App.tsx')
 lines = open(app_path, encoding='utf-8').read().split('\n')
