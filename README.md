@@ -75,7 +75,7 @@ npm run tauri dev
 
 开发模式会启动 Vite 与 Tauri，适合改代码和调试；不要直接双击 `target\debug\app.exe`，它需要 `localhost:5173` 的 Vite 服务。
 
-> `npm run tauri dev` 会通过 `scripts/tauri.mjs` 固定使用 `src-tauri\target\debug\data`，与直接启动 debug exe 的数据根一致；如果这里已有 `library.db` 就直接沿用。
+> `npm run tauri dev` 会通过 `scripts/tauri.mjs` 注入 `DREAMWEAVER_DATA_DIR=<仓库根>\data` → dev 数据根就是仓库根部的 `data\`（已 gitignore，见错误合集 E-BOOT-07）；如果这里已有 `library.db` 就直接沿用。
 
 ### 4.3 本地构建并运行
 
@@ -112,7 +112,7 @@ npm run build
 
 ### 5.1 数据在哪里
 
-开发模式下，`npm run tauri dev` 固定使用 `<仓库>\src-tauri\target\debug\data`。安装版 / 便携版默认使用 `%APPDATA%\com.guchenxi.story-weaver`；项目根部的 `data\` 只在显式设置 `DREAMWEAVER_DATA_DIR` 时使用。普通启动按顺序探测，使用第一个**真能写入**的目录：
+开发模式下，`npm run tauri dev` 固定使用 `<仓库根>\data`（`scripts/tauri.mjs` 注入 `DREAMWEAVER_DATA_DIR`）。安装版 / 便携版默认使用 `%APPDATA%\com.guchenxi.story-weaver`。普通启动按顺序探测，使用第一个**真能写入**的目录：
 
 1. 环境变量 `DREAMWEAVER_DATA_DIR`
 2. `%APPDATA%\com.guchenxi.story-weaver`
@@ -120,6 +120,11 @@ npm run build
 4. `<exe 同级>\data`
 5. `<exe 同级>\dreamweaver-data`
 6. `<当前目录>\data` → 系统临时目录
+
+> **2026-12-23 仓库迁移**：本机仓库从 `D:\project\ai生成` 搬到 `D:\project\story-weaver\app`（旧目录保留）。
+> dev 数据根跟着从 `D:\project\ai生成\data` 变成 `D:\project\story-weaver\app\data`；**新仓库的 `data\` 是空的**，
+> 旧 dev 数据还在旧仓库的 `data\` 里（要就拷过来，或把 `DREAMWEAVER_DATA_DIR` 指过去）。
+> 正式数据根 `%APPDATA%\com.guchenxi.story-weaver`、`sync:run` 的运行目录 `%LOCALAPPDATA%\DreamWeaverRun\app.exe` 都不变。
 
 想固定位置，在启动前设置环境变量：
 
