@@ -15,7 +15,8 @@
     "pack:portable": "node scripts/pack-portable.mjs",
     "test:unit": "node scripts/test-frontend.mjs",
     "test:ui": "vitest run",
-    "licensecheck": "node scripts/check-licenses.mjs"
+    "licensecheck": "node scripts/check-licenses.mjs",
+    "eval:reply": "cargo run --quiet --manifest-path src-tauri/Cargo.toml --features reply-eval --bin reply_eval --"
   },
   "dependencies": {
     "@tauri-apps/plugin-dialog": "^2.8.4",

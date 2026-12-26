@@ -62,6 +62,13 @@ default = []
 # 用法： cargo build --release --features custom-protocol
 #   （或直接用 `npm run tauri build`，它会自动加上）
 custom-protocol = ["tauri/custom-protocol"]
+# 开发者离线评测入口（`npm run eval:reply`）。只编译评测 CLI，不进入默认/发版构建。
+reply-eval = []
+
+[[bin]]
+name = "reply_eval"
+path = "src/bin/reply_eval.rs"
+required-features = ["reply-eval"]
 
 # 开发/测试构建不带调试信息。
 # 起因（2026-10-18）：target\debug 涨到 58.8 GB（deps 42G + incremental 12.8G），

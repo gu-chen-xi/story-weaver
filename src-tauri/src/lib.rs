@@ -62,6 +62,7 @@ mod promise;
 mod recall;
 mod relation_ledger;
 mod relations;
+pub mod reply_eval;
 mod security_guards;
 mod snapshots;
 mod stat_change;
