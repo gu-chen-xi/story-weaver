@@ -156,7 +156,7 @@ export function CheckReportModal(props: CheckReportModalProps) {
 
                 {/* 4b) 有问题但没有可执行补丁 → 明说原因 */}
                 {checkPatch.length === 0 && checkItems.length > 0 && (
-                  <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, background: "rgba(255,122,24,.07)", border: "1px solid rgba(255,122,24,.25)", fontSize: 11, color: T.text2, lineHeight: 1.7 }}>
+                  <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, background: `${T.accent}12`, border: `1px solid ${T.accent}40`, fontSize: 11, color: T.text2, lineHeight: 1.7 }}>
                     本次没有可自动替换的项 —— 上面这些问题需要你在对应页面自己改（例如<b>关系方向</b>这类字段不在自动替换范围内），或点「继续对话」补充说明后让 AI 再给一版建议。
                   </div>
                 )}

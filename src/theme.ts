@@ -79,8 +79,12 @@ export const T = {
  *
  * 曾经在全仓 22 处一字不差地重复这个字符串；改渐变时漏一处就会花。
  * 新代码一律用这个常量，别再手拼。
+ *
+ * 2026-12-26：改成 `let` + applyTheme 里重算 —— 跟着当前主题的 accent / accentHi 走，
+ * 不再永远是经典橙（否则新配色下主按钮还是橙的 = 两个强调色）。
+ * 用它的地方都在组件渲染时读（没有模块级快照）；切主题本来就是重新加载页面，所以没问题。
  */
-export const GRAD_ACCENT = "linear-gradient(135deg,#FF7A18,#ff9a45)";
+export let GRAD_ACCENT = "linear-gradient(135deg,#FF7A18,#ff9a45)";
 
 // ===== 外观主题（2026-12-17，二版：按用户 theme-preview.html 的 4 套「新配色」）=====
 //
@@ -313,6 +317,8 @@ export function applyTheme(id: ThemeId): void {
   Object.assign(T, BASE_T);
   if (id !== "classic") Object.assign(T, THEME_OVERRIDES[id]);
   currentTheme = id;
+  // 2026-12-26：主按钮渐变跟着主题（accent → accentHi）
+  GRAD_ACCENT = `linear-gradient(135deg,${T.accent},${T.accentHi})`;
   if (typeof document !== "undefined") {
     document.documentElement.style.background = T.appBg;
     document.documentElement.style.color = T.text1;
@@ -320,3 +326,10 @@ export function applyTheme(id: ThemeId): void {
     document.body.style.color = T.text1;
   }
 }
+
+// 2026-12-26：**模块一加载就套上已存的主题**。
+// 为什么：像 SECTION_COLORS / TimelineTree 的 PALETTE 这些"模块级常量"在 import 时就把 T 的值抄走了；
+// 之前只在 main.tsx 里 applyTheme（import 全部跑完之后）→ 它们永远停在经典色。
+// 这里在 theme.ts 自己求值完的瞬间就套好 —— 别的模块随后读 T 拿到的就是正确主题。
+// 浏览器里有 localStorage；Node（单测）里没有 → 跳过，T 保持经典。
+if (typeof localStorage !== "undefined") applyTheme(loadStoredTheme());

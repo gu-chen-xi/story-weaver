@@ -565,7 +565,7 @@ export function StoryInput(props: StoryInputProps) {
                               onChange={(e) => setDirectorDraft(e.target.value)}
                               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const v = directorDraft.trim(); if (v) { updateDirectors([...directors, v]); setDirectorDraft(""); } } }}
                               placeholder="例如：强制让夏婉琴接受告白（回车添加，发送后自动清空）"
-                              style={{ flex: 1, padding: "7px 10px", borderRadius: 7, border: `1px solid rgba(255,122,24,.35)`, background: T.fill, color: T.text1, fontSize: 12, outline: "none", fontFamily: "inherit" }}
+                              style={{ flex: 1, padding: "7px 10px", borderRadius: 7, border: `1px solid ${T.accent}59`, background: T.fill, color: T.text1, fontSize: 12, outline: "none", fontFamily: "inherit" }}
                             />
                             <button onClick={() => { const v = directorDraft.trim(); if (v) { updateDirectors([...directors, v]); setDirectorDraft(""); } }}
                               style={{ padding: "0 12px", border: "none", borderRadius: 7, background: T.accent, color: T.onAccent, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>添加</button>
@@ -573,7 +573,7 @@ export function StoryInput(props: StoryInputProps) {
                           {directors.length > 0 && (
                             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
                               {directors.map((d, i) => (
-                                <span key={i} title={d} style={{ display: "inline-flex", alignItems: "center", gap: 5, maxWidth: 320, padding: "3px 8px", borderRadius: 10, border: `1px solid rgba(255,122,24,.42)`, background: T.accentSoft, color: T.accent, fontSize: 11 }}>
+                                <span key={i} title={d} style={{ display: "inline-flex", alignItems: "center", gap: 5, maxWidth: 320, padding: "3px 8px", borderRadius: 10, border: `1px solid ${T.accent}6b`, background: T.accentSoft, color: T.accent, fontSize: 11 }}>
                                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d}</span>
                                   <button onClick={() => updateDirectors(directors.filter((_, j) => j !== i))} style={{ color: T.danger, background: "none", border: "none", cursor: "pointer", fontSize: 11, padding: 0, fontFamily: "inherit" }}>✕</button>
                                 </span>
@@ -719,7 +719,7 @@ export function StoryInput(props: StoryInputProps) {
                       title="停止本次生成（已生成的部分会保留，并标记为未完成）"
                       style={{ width: 34, height: 34, padding: 0, border: `1px solid ${T.danger}`, borderRadius: "50%", cursor: "pointer", background: "transparent", color: T.danger, fontSize: 14, fontWeight: 650, fontFamily: "inherit", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>■</button>
                   ) : (
-                    <button onClick={() => void sendMessage()} title="提交（Enter）" style={{ width: 34, height: 34, padding: 0, border: "none", borderRadius: "50%", cursor: "pointer", background: GRAD_ACCENT, color: T.onAccent, fontSize: 15, fontWeight: 650, fontFamily: "inherit", display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 14px rgba(255,122,24,.26)" }}>➤</button>
+                    <button onClick={() => void sendMessage()} title="提交（Enter）" style={{ width: 34, height: 34, padding: 0, border: "none", borderRadius: "50%", cursor: "pointer", background: GRAD_ACCENT, color: T.onAccent, fontSize: 15, fontWeight: 650, fontFamily: "inherit", display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: `0 4px 14px ${T.accent}42` }}>➤</button>
                   )}
                 </div>
               </div>

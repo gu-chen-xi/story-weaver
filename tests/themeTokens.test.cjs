@@ -110,3 +110,12 @@ test("纯色字面量收口不回退：已 token 化的文件里不许再出现�
   }
   assert.deepEqual(bad, [], "这些地方又写死了浅色主题下会出问题的字面色值，请用 T.*：\n  " + bad.join("\n  "));
 });
+
+// 2026-12-26：组件里写死的橙 rgba（rgba(255,122,24,…)）已全部改走 T.accent + hex alpha / T.accentSoft。
+// 否则在新配色（灰驼棕 / 灰蓝 / 雾青）下又冒出橙色的边和底 = 两个强调色。
+test("不许再写死橙 rgba（要用 T.accent / T.accentSoft）", () => {
+  const bad = files.filter(
+    (f) => f !== themePath && /rgba?\(\s*255\s*,\s*122\s*,\s*24/.test(readFileSync(f, "utf8"))
+  );
+  assert.deepEqual(bad.map((f) => f.split(/[\\/]/).slice(-2).join("/")), []);
+});

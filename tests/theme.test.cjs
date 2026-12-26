@@ -65,3 +65,11 @@ test("每套主题的正文 / 次文 / 弱文 对比度达标（对 panel）", (
   }
   theme.applyTheme("classic");
 });
+
+test("GRAD_ACCENT 跟着主题走（不是固定橙）", () => {
+  for (const id of ["classic", "paper", "haze", "coal", "night"]) {
+    theme.applyTheme(id);
+    assert.equal(theme.GRAD_ACCENT, `linear-gradient(135deg,${theme.T.accent},${theme.T.accentHi})`);
+  }
+  theme.applyTheme("classic");
+});

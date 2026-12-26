@@ -471,7 +471,7 @@ export function StoryPanel(props: StoryPanelProps) {
                     <>
                       {/* 导演指令：独立小条显示在气泡上方，正文里不重复出现 */}
                       {m.role === "user" && parseDirector(m.content) && (
-                        <div style={{ marginBottom: 5, padding: "5px 11px", borderRadius: 9, border: `1px dashed rgba(255,122,24,.45)`, background: T.accentSoft, color: T.accent, fontSize: 11, lineHeight: 1.6, whiteSpace: "pre-wrap", textAlign: "left" }}>
+                        <div style={{ marginBottom: 5, padding: "5px 11px", borderRadius: 9, border: `1px dashed ${T.accent}73`, background: T.accentSoft, color: T.accent, fontSize: 11, lineHeight: 1.6, whiteSpace: "pre-wrap", textAlign: "left" }}>
                           🎬 导演指令：{parseDirector(m.content)}
                         </div>
                       )}

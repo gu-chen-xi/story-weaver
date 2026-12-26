@@ -39,13 +39,15 @@ const GAP_X = 18;
 const GAP_Y = 30;
 const BOX_W = 186;
 
+// 2026-12-26：原来这里写死了一套深色（boxBg #171a21 …）→ 浅色主题下时间线树是黑的。
+// 现在全走 token；theme.ts 在模块加载时就会 applyTheme，所以这里读到的 T 已经是当前主题。
 const PALETTE = {
-  boxBg: "#171a21",
-  boxBgCurrent: "#1d2230",
+  boxBg: T.fill,
+  boxBgCurrent: T.panel2,
   line: T.panel3,
-  text1: "#e6e9ef",
-  text2: "#aab0bd",
-  text3: "#7c8391",
+  text1: T.text1,
+  text2: T.text2,
+  text3: T.text3,
   accent: T.accent,
 };
 

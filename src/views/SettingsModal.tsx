@@ -223,7 +223,7 @@ export function SettingsModal({ initial, onClose, onOpenData, onApplied, onMsg }
                       { label: "GPT-4o 系 · 128k", v: "128000" },
                       { label: "保守档 · 32k", v: "32768" },
                     ].map((p) => (
-                      <button key={p.v} onClick={() => setCtxWindowInput(p.v)} style={{ height: 24, padding: "0 8px", borderRadius: 6, border: `1px solid ${ctxWindowInput === p.v ? T.accent : T.line}`, background: ctxWindowInput === p.v ? "rgba(255,122,24,.12)" : "transparent", color: ctxWindowInput === p.v ? T.accent : T.text3, cursor: "pointer", fontSize: 10.5 }}>{p.label}</button>
+                      <button key={p.v} onClick={() => setCtxWindowInput(p.v)} style={{ height: 24, padding: "0 8px", borderRadius: 6, border: `1px solid ${ctxWindowInput === p.v ? T.accent : T.line}`, background: ctxWindowInput === p.v ? `${T.accent}1f` : "transparent", color: ctxWindowInput === p.v ? T.accent : T.text3, cursor: "pointer", fontSize: 10.5 }}>{p.label}</button>
                     ))}
                   </div>
                   <input value={ctxWindowInput} onChange={(e) => setCtxWindowInput(e.target.value.replace(/[^0-9]/g, ""))} placeholder="模型官方上下文长度，如 1000000" style={{ width: "100%", boxSizing: "border-box", padding: "8px 11px", borderRadius: 8, border: `1px solid ${cwInvalid || cwWarn ? "${T.dangerLineStrong}" : T.line}`, background: T.fill, color: T.text1, fontFamily: "monospace", fontSize: 12, outline: "none" }} />
@@ -247,7 +247,7 @@ export function SettingsModal({ initial, onClose, onOpenData, onApplied, onMsg }
                   <span style={{ fontSize: 10.5, color: T.text3, marginLeft: 8 }}>token；会连同安全余量（800）一起从预算里预留出去</span>
                 </div>
               </div>
-              <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, background: "rgba(255,122,24,.07)", border: "1px solid rgba(255,122,24,.25)", fontSize: 11, color: T.text2, lineHeight: 1.7 }}>
+              <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, background: `${T.accent}12`, border: `1px solid ${T.accent}40`, fontSize: 11, color: T.text2, lineHeight: 1.7 }}>
                 按当前设置：可用输入预算 = {fmtNum(Math.max(Math.round(cwNumber * (Number(reserveRatio) || 0.8)) - (Number(maxTokensInput) || 4000) - 800, 0))} token
                 <span style={{ color: T.text3 }}>（= 窗口 {fmtNum(cwNumber)} × {Number(reserveRatio) || 0.8} − 输出 {fmtNum(Number(maxTokensInput) || 4000)} − 安全余量 800）</span>
               </div>

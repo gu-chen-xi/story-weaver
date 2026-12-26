@@ -1,6 +1,6 @@
 # DESIGN · 配色与视觉规范
 
-> 受众：改界面的开发者 / AI agent ｜ 状态：**现行**（规范已定稿；②收口未做，凡未落地处标【目标】）｜ 最后同步：**2026-12-23**（§10 外观主题：经典 + 暖驼纸 / 雾蓝纸 / 炭褐夜 / 墨青夜）
+> 受众：改界面的开发者 / AI agent ｜ 状态：**现行**（规范已定稿；②收口未做，凡未落地处标【目标】）｜ 最后同步：**2026-12-26**（§10 外观主题：经典 + 暖驼纸 / 雾蓝纸 / 炭褐夜 / 墨青夜）
 >
 > **这份文件只回答一个问题：这个颜色该叫什么名字。**
 > 界面风格仍是"全部内联样式 + `src/theme.ts` 色板"（[开发规范](开发规范.md) §1），本文件不改变写法，只给颜色定名字、定用途、定禁区。
@@ -338,6 +338,7 @@ WCAG 2.1 AA：正文 ≥ **4.5 : 1**；大字号（≥24px，或 ≥18.66px 粗�
 | 2026-11-28 | **② 收口执行完毕**：裸 hex 455 → 154、裸 rgba 155 → 138；`theme.ts` 补齐 33 个 token + `GRAD_ACCENT`；插件契约 `PluginCardTokens` 补 `fill`。§6 更新为带状态的实际结果，新增 §6.1「有意不动的」；§3.2 `#ffd7ad` 定为**保留原值不合并**；§8 守卫落地（`tests/themeTokens.test.cjs`，含负向自检） |
 | 2026-12-17 | 新增 §10 外观主题：**5 套**（经典 + 用户 theme-preview.html 的 4 套新配色：暖驼纸 / 雾蓝纸 / 炭褐夜 / 墨青夜）；新增 token `appBg` / `navBg` / `inner` / `innerLine`，`accent2` → `accentHi`（只有一个强调色）；硬编码色批次 A/B 收口；`tests/theme.test.cjs` 重写；手机 `:root` ↔ 经典 `T` 对齐守卫加入 `tests/mobilePage.test.cjs` |
 | 2026-12-18 | 手机端：`/m/api/health` 返回 `theme` → 手机 `PHONE_THEMES` 换 CSS 变量（跟桌面主题，刷新页面生效）；`--app-bg` 留作背景图口子；删整天也广播 `changed`；`changed` 120ms 去抖；天列表按分支分组 |
+| 2026-12-26 | 主题收尾：`GRAD_ACCENT` 跟着主题（applyTheme 重算，不再是固定橙）；16 处橙 `rgba` → `T.accent`+hex alpha；`TimelineTree` PALETTE → token；`theme.ts` 模块加载就 applyTheme（修模块级常量偷跑）；新增 2 条守卫 |
 
 ---
 
@@ -360,9 +361,17 @@ WCAG 2.1 AA：正文 ≥ **4.5 : 1**；大字号（≥24px，或 ≥18.66px 粗�
 （`app.css` 的 body 读 `var(--app-bg, var(--win))`）。
 
 **切换**：设置弹窗「🎨 外观主题」→ 存 localStorage `ai.theme` → `applyTheme` → `window.location.reload()`；
-`main.tsx` 启动先 `applyTheme(loadStoredTheme())`。App 根背景 = `T.appBg`、内层透明；Sidebar = `T.navBg`；
+`theme.ts` 自己在模块加载末尾就 `if (typeof localStorage !== "undefined") applyTheme(loadStoredTheme())`（2026-12-26 加：赶在 `SECTION_COLORS` / `TimelineTree` 的 `PALETTE` 这些**模块级常量**读 T 之前）；`main.tsx` 启动再 applyTheme + 写 configs。App 根背景 = `T.appBg`、内层透明；Sidebar = `T.navBg`；
 StoryPanel 的气泡文字 / 旁白 / 动作 / 独白改为走 token（否则浅色主题下看不清）。
 
 > **读法**：本文件 §1~§9 的色值 / 描述都是**经典**主题的（默认）。四套新主题各有自己的 accent（灰驼棕 / 灰蓝 / 赤陶橙 / 雾青），
 > 但都遵守同一条：**一个界面最多一个强调色** —— 规则一「一屏最多一个橙色主按钮」读作「一屏最多一个**强调色**主按钮」；
 > 规则二「蓝只做功能色」在雾蓝纸 / 墨青夜主题里 `accent` 本身是冷色，那条读作「功能色不抢强调色的活」。
+
+**2026-12-26 收尾**（新配色下「只有一个强调色」的最后一截）：
+- `GRAD_ACCENT` 从 `const` 字面量改成 `let`：`applyTheme` 里重算成 `linear-gradient(135deg,${T.accent},${T.accentHi})` —— 之前它永远是经典橙，
+  新配色下主按钮 / 发送键还是橙的（跟主题 accent 打架）。守卫：`tests/theme.test.cjs` 断言它等于 accent→accentHi。
+- 组件里写死的橙 `rgba(255,122,24,…)`（背景 / 边框 / 光晕）→ `T.accent` + hex alpha（如 `${T.accent}59`）或 `T.accentSoft`；
+  `tests/themeTokens.test.cjs` 新增「不许再写死橙 rgba」。
+- `TimelineTree` 的 `PALETTE` 深色常量 → token（`T.fill / T.panel2 / T.line / T.text1-3 / T.accent`）。
+- **模块级常量偷跑**：`SECTION_COLORS` 等在 import 时就把经典 T 抄走了 → `theme.ts` 求值完立刻 applyTheme（见上「切换」）。

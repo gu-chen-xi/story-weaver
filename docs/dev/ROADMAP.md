@@ -1,6 +1,6 @@
 # ROADMAP · 织梦机 / Story-Weaver
 
-> 产品版本 **V3.19.0**（2026-12-16，**已发布**：MSI 10,788,864 / 便携 zip 9,413,991，[Release v3.19.0](https://github.com/gu-chen-xi/story-weaver/releases/tag/v3.19.0)）｜ 本文件最后同步 **2026-12-23**（v3.19.0 之后未发版：外观主题 5 套 + 硬编码色收口 + 手机端补丁，见 12-17 / 12-18 条目）。3.19.0 = 手机端（局域网）：手机浏览器看故事 / 按天翻剧情 / 发消息 / 停止；两端共用消息泡规则；一批实机修复（详见 §一 第 57 条 / §2.3）。3.18.0 = 设定变更判定接模型复核（冲突 / 拒绝 / 承诺三类）+ 修云端空回、测试连接误报、无超时挂死 + 首字更快（流式按需扣留）+ 关系档位只给当前档（提示词 −7.4%）+ 配色 token 化 + App 组合层重构（822 → 495）
+> 产品版本 **V3.19.0**（2026-12-16，**已发布**：MSI 10,788,864 / 便携 zip 9,413,991，[Release v3.19.0](https://github.com/gu-chen-xi/story-weaver/releases/tag/v3.19.0)）｜ 本文件最后同步 **2026-12-26**（v3.19.0 之后未发版：外观主题 5 套 + 硬编码色收口 + 手机端补丁，见 12-17 / 12-18 条目）。3.19.0 = 手机端（局域网）：手机浏览器看故事 / 按天翻剧情 / 发消息 / 停止；两端共用消息泡规则；一批实机修复（详见 §一 第 57 条 / §2.3）。3.18.0 = 设定变更判定接模型复核（冲突 / 拒绝 / 承诺三类）+ 修云端空回、测试连接误报、无超时挂死 + 首字更快（流式按需扣留）+ 关系档位只给当前档（提示词 −7.4%）+ 配色 token 化 + App 组合层重构（822 → 495）
 >
 > **这份文件只回答两个问题**：现在有什么、还差什么。
 > 每个"有什么"都标了代码锚点，每个"差什么"都写了为什么没做。
@@ -1840,6 +1840,16 @@ ACL 只能挡住"UI 不用的那些"（就是上面 18 条：10 条已由 `dev_*
   `app.css` 的 body 背景改 `var(--app-bg, var(--win))`（口子：以后可设 `url()` 当图片背景）。切换主题后手机需刷新页面才跟上。
 - 天列表按分支分组：`/m/api/story/{id}/nodes` 顺带返回 `branches` → `30-days.js` 主线 / 各分支分组（组头：分支色点 + 名字 + 天数）。
 - 验证：`cargo test --lib` 660 · `npm test` 331 + 10 · `tsc` 0 · `cargo fmt --check` 0 · `doclinks` 0 断链。
+
+---
+
+### 2026-12-26 外观主题收尾：GRAD_ACCENT 跟主题 / 橙 rgba / PALETTE / 模块加载 applyTheme · 未发版
+
+- `GRAD_ACCENT` 由 `const` 字面量改为 `let`，`applyTheme` 里重算 `linear-gradient(135deg,${T.accent},${T.accentHi})` —— 之前 38 处主按钮永远是经典橙。
+- 组件里 16 处写死橙 `rgba(255,122,24,…)` → `T.accent` + hex alpha / `T.accentSoft`；`TimelineTree` 的 `PALETTE` → token。
+- `theme.ts` 模块求值末尾 `if (typeof localStorage !== "undefined") applyTheme(loadStoredTheme())` —— 修 `SECTION_COLORS` 等模块级常量把经典 T 抄走。
+- 守卫：`tests/theme.test.cjs` 加「GRAD_ACCENT 跟着主题」；`tests/themeTokens.test.cjs` 加「不许再写死橙 rgba」。
+- 验证：`npm test` 333 + 10 · `tsc` 0 · `npm run build` ✓ · doclinks 0 断链。
 
 ---
 

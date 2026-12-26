@@ -266,7 +266,7 @@ export function CharsPage(props: CharsPageProps) {
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
               <input value={charSearch} onChange={(e) => setCharSearch(e.target.value)} placeholder="搜索角色名、别名或身份" style={{ ...inputStyle, width: 240 }} />
               {roleOptions.map((r) => (
-                <button key={r} onClick={() => setCharFilter(r)} style={{ height: 28, padding: "0 11px", borderRadius: 14, border: `1px solid ${charFilter === r ? "rgba(255,122,24,.42)" : T.line}`, background: charFilter === r ? T.accentSoft : T.fill, color: charFilter === r ? T.accent : T.text2, cursor: "pointer", fontSize: 11.5, fontFamily: "inherit" }}>{r}{r === "全部" ? ` ${chars.length}` : ""}</button>
+                <button key={r} onClick={() => setCharFilter(r)} style={{ height: 28, padding: "0 11px", borderRadius: 14, border: `1px solid ${charFilter === r ? `${T.accent}6b` : T.line}`, background: charFilter === r ? T.accentSoft : T.fill, color: charFilter === r ? T.accent : T.text2, cursor: "pointer", fontSize: 11.5, fontFamily: "inherit" }}>{r}{r === "全部" ? ` ${chars.length}` : ""}</button>
               ))}
             </div>
             {charTab === "cards" && (

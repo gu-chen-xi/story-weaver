@@ -683,7 +683,7 @@ export function ChaptersPage({ currentStory, branchId, nodes, openChapterNode }:
           }}
           style={{ borderTop: `1px solid ${T.lineSoft}`, paddingTop: 10, fontSize: 12, color: T.text3,
             display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center",
-            background: dragOver === "free" ? "rgba(255,122,24,.06)" : "transparent" }}>
+            background: dragOver === "free" ? `${T.accent}0f` : "transparent" }}>
           <span>还没归章的天（拖进章里，或把章里的天拖回这里）：</span>
           {free.map((f) => (
             <span key={f.id} draggable

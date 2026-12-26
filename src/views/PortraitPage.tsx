@@ -442,7 +442,7 @@ export function PortraitPage(props: PortraitPageProps) {
                 <div style={{ flex: 1, borderRight: `1px solid ${T.line}`, paddingRight: 16, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
                   {/* 预览框固定 1:1（2026-10-25 用户要求）：宽度撑满左栏，但不超过 60vh，
                       这样正方形在窄窗口里也不会顶到屏幕外面去 */}
-                  <div ref={frameRef} style={{ aspectRatio: "1 / 1", width: "100%", maxWidth: "min(100%, 60vh)", margin: "0 auto", borderRadius: 12, position: "relative", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: "radial-gradient(circle at 50% 35%,rgba(255,122,24,.12),transparent 62%),linear-gradient(160deg,#4a5f8a,#1e2430)" }}>
+                  <div ref={frameRef} style={{ aspectRatio: "1 / 1", width: "100%", maxWidth: "min(100%, 60vh)", margin: "0 auto", borderRadius: 12, position: "relative", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: `radial-gradient(circle at 50% 35%,${T.accent}1f,transparent 62%),linear-gradient(160deg,#4a5f8a,#1e2430)` }}>
                     {/* 徽标层级要在图片**之上**（zIndex: 2）：图片是 absolute inset-0，
                         不设层级时会把左上角那排徽标盖掉（宽图尤其明显，2026-10-25 实测） */}
                     <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 6, zIndex: 2 }}>
@@ -547,7 +547,7 @@ export function PortraitPage(props: PortraitPageProps) {
                           return (
                             <span key={g}
                               title={isCharGroup ? "角色组：由「绑定角色」决定，解绑就消失" : "自定义组：点 ✕ 可移出"}
-                              style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 7px", borderRadius: 10, border: `1px solid ${isCharGroup ? "rgba(255,122,24,.35)" : T.line}`, background: isCharGroup ? T.accentSoft : T.fill, color: isCharGroup ? T.accent : T.text1, fontSize: 10.5 }}>
+                              style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 7px", borderRadius: 10, border: `1px solid ${isCharGroup ? `${T.accent}59` : T.line}`, background: isCharGroup ? T.accentSoft : T.fill, color: isCharGroup ? T.accent : T.text1, fontSize: 10.5 }}>
                               {g}
                               {!isCharGroup && (
                                 <span onClick={() => void removeFromGroup(m.id, g)} style={{ cursor: "pointer", color: T.text3 }}>✕</span>
@@ -601,7 +601,7 @@ export function PortraitPage(props: PortraitPageProps) {
                         {m.negative && <div style={{ fontSize: 10, color: "#7c8798", lineHeight: 1.6 }}>负向：{m.negative}</div>}
                         <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
                           {[m.seed && `seed ${m.seed}`, m.steps && `steps ${m.steps}`, m.cfg && `cfg ${m.cfg}`, m.model].filter(Boolean).map((t, i) => (
-                            <span key={i} style={{ fontSize: 9.5, padding: "2px 7px", borderRadius: 5, background: "rgba(255,122,24,.1)", border: "1px solid rgba(255,122,24,.28)", color: T.accent }}>{t}</span>
+                            <span key={i} style={{ fontSize: 9.5, padding: "2px 7px", borderRadius: 5, background: `${T.accent}1a`, border: `1px solid ${T.accent}47`, color: T.accent }}>{t}</span>
                           ))}
                         </div>
                       </div>
@@ -635,7 +635,7 @@ export function PortraitPage(props: PortraitPageProps) {
                 </div>
                 <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
                   <button style={fmtBtn} onClick={() => doPick()}><Icon name="upload" size={13} /> 导入本地</button>
-                  <button style={{ ...fmtBtn, background: GRAD_ACCENT, border: "none", color: T.onAccent, fontWeight: 650, boxShadow: "0 4px 14px rgba(255,122,24,.24)" }} onClick={() => { setPDraft({ srcPath: "", name: "", role: "", ver: "v1", tags: "", ratio: "", group: "" }); setPModal("create"); }}>＋ 新建素材</button>
+                  <button style={{ ...fmtBtn, background: GRAD_ACCENT, border: "none", color: T.onAccent, fontWeight: 650, boxShadow: `0 4px 14px ${T.accent}3d` }} onClick={() => { setPDraft({ srcPath: "", name: "", role: "", ver: "v1", tags: "", ratio: "", group: "" }); setPModal("create"); }}>＋ 新建素材</button>
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 0 13px", flexWrap: "wrap" }}>
@@ -670,7 +670,7 @@ export function PortraitPage(props: PortraitPageProps) {
                   {filtered.map((m) => {
                     const on = selSet.has(m.id);
                     return (
-                      <div key={m.id} onClick={() => setPDetail(m.id)} style={{ border: `1px solid ${on ? T.accent : T.line}`, borderRadius: 12, background: "#1e222a", overflow: "hidden", cursor: "pointer", transition: ".16s", boxShadow: on ? "0 0 0 2px rgba(255,122,24,.22)" : "none" }}>
+                      <div key={m.id} onClick={() => setPDetail(m.id)} style={{ border: `1px solid ${on ? T.accent : T.line}`, borderRadius: 12, background: T.panel3, overflow: "hidden", cursor: "pointer", transition: ".16s", boxShadow: on ? `0 0 0 2px ${T.accent}38` : "none" }}>
                         <div style={{ height: 170, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", background: PORTRAIT_GRADS[m.g] }}>
                           {m.path ? <img src={portraitSrc(m.path)} alt={m.name} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <span style={{ fontSize: 38, color: "rgba(255,255,255,.72)" }}>🧑</span>}
                           {/* 原来的 v1 徽标已去掉（2026-10-25）：素材只有一个版本时它是纯噪音 */}
@@ -754,7 +754,7 @@ export function PortraitPage(props: PortraitPageProps) {
                             const cur = m.tags.includes("当前场景");
                             return (
                               <div key={m.id} onClick={() => setPDetail(m.id)} style={{ width: 74, flex: "0 0 74px", cursor: "pointer" }}>
-                                <div style={{ height: 96, borderRadius: 9, overflow: "hidden", border: `1px solid ${cur ? T.accent : T.line}`, boxShadow: cur ? "0 0 0 2px rgba(255,122,24,.2)" : "none", background: PORTRAIT_GRADS[m.g], display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24 }}>{m.path ? <img src={portraitSrc(m.path)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <span>🧑</span>}</div>
+                                <div style={{ height: 96, borderRadius: 9, overflow: "hidden", border: `1px solid ${cur ? T.accent : T.line}`, boxShadow: cur ? `0 0 0 2px ${T.accent}33` : "none", background: PORTRAIT_GRADS[m.g], display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24 }}>{m.path ? <img src={portraitSrc(m.path)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <span>🧑</span>}</div>
                                 <div style={{ textAlign: "center", marginTop: 5 }}>
                                   {expressionTagOf(m) && <span style={{ fontSize: 8.5, padding: "0 5px", borderRadius: 4, background: T.accentSoft, color: T.accent, display: "inline-block", maxWidth: 70, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{expressionTagOf(m) || m.role}</span>}
                                   <p style={{ fontSize: 10, color: T.text2, margin: "3px 0 0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.name.split(" · ")[0]}</p>
@@ -782,7 +782,7 @@ export function PortraitPage(props: PortraitPageProps) {
 
             {/* 方案 B：批量操作条 */}
             {selSet.size > 0 && (
-              <div style={{ position: "fixed", left: 216, right: 24, bottom: 14, zIndex: 90, marginTop: 14, border: `1px solid rgba(255,122,24,.35)`, background: "rgba(255,122,24,.08)", borderRadius: 12, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10, backdropFilter: "blur(4px)" }}>
+              <div style={{ position: "fixed", left: 216, right: 24, bottom: 14, zIndex: 90, marginTop: 14, border: `1px solid ${T.accent}59`, background: `${T.accent}14`, borderRadius: 12, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10, backdropFilter: "blur(4px)" }}>
                 <span style={{ fontSize: 12, color: T.accent, fontWeight: 650 }}>已选 {selSet.size} 项</span>
                 <span style={{ flex: 1 }} />
                 <button style={fmtBtn} onClick={() => setPGroupOpen(true)}><Icon name="folder" size={13} /> 加入分组</button>
